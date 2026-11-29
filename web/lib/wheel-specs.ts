@@ -25,3 +25,42 @@ export function wheelSummary(s:Partial<WheelSpecs>):string|null{
  if(!s.wheel_kind||!s.wheel_package||WHEEL_FIELDS.some(f=>s[f.name]===null||s[f.name]===undefined||!Number.isFinite(Number(s[f.name]))))return null;
  return [s.wheel_diameter_in+' × '+s.wheel_width_in+'″',s.wheel_bolt_count+'×'+s.wheel_pcd_mm,'ET '+s.wheel_offset_mm,'Alésage '+s.wheel_center_bore_mm+' mm',WHEEL_PACKAGE_LABEL[s.wheel_package]].join(' · ');
 }
+
+export type WheelReference=Partial<Record<WheelField,number>>;
+export function parseWheelReference(read:(key:string)=>string):WheelReference{
+ const result:WheelReference={};
+ for(const field of WHEEL_FIELDS){
+  const raw=read(field.name).trim();if(!raw)continue;
+  const value=Number(raw);
+  if(!Number.isFinite(value)||value<field.min||value>field.max||Math.abs(value/field.step-Math.round(value/field.step))>1e-6)throw Error('Vérifiez : '+field.label);
+  result[field.name]=value;
+ }
+ return result;
+}
+export type WheelComparison={state:'mismatch'|'review'|'same'|'unknown';reasons:string[];compared:number};
+export function compareWheelReference(reference:WheelReference,product:Partial<WheelSpecs>):WheelComparison{
+ const mismatches:string[]=[],review:string[]=[];let compared=0;
+ for(const f of WHEEL_FIELDS){
+  const a=reference[f.name],raw=product[f.name];
+  if(a===undefined||a===null||raw===undefined||raw===null)continue;
+  const b=Number(raw);
+  if(!Number.isFinite(a)||!Number.isFinite(b)||a<f.min||a>f.max||b<f.min||b>f.max)continue;
+  compared++;
+  if(Math.abs(a-b)<1e-6)continue;
+  if(f.name==='wheel_bolt_count'||f.name==='wheel_pcd_mm'||(f.name==='wheel_center_bore_mm'&&b<a)){
+   mismatches.push(f.label+' : '+a+' → '+b);
+  }else review.push(f.label+' : '+a+' → '+b);
+ }
+ if(mismatches.length)return {state:'mismatch',reasons:[...mismatches,...review],compared};
+ if(review.length)return {state:'review',reasons:review,compared};
+ if(compared!==WHEEL_FIELDS.length)return {state:'unknown',reasons:['Dimensions manquantes côté véhicule ou vendeur.'],compared};
+ return {state:'same',reasons:['Dimensions de référence identiques ; charge, freins, pneus et dégagement restent à vérifier.'],compared};
+}
+export function estimateWheelSet(product:Partial<WheelSpecs>&{price_mad:number;quantity:number},target=4){
+ const units=product.wheel_package==='single'?1:product.wheel_package==='pair'?2:product.wheel_package==='set4'?4:0;
+ const price=Number(product.price_mad),stock=Number(product.quantity);
+ if(!units||!Number.isSafeInteger(target)||target<1||target>4||!Number.isSafeInteger(price)||price<0||!Number.isSafeInteger(stock)||stock<0)return null;
+ const packages=Math.ceil(target/units),total=packages*price;
+ if(!Number.isSafeInteger(total))return null;
+ return {packages,wheels:packages*units,total,stockSufficient:stock>=packages};
+}
