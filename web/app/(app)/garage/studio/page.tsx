@@ -3,6 +3,7 @@ import {useEffect,useMemo,useRef,useState} from 'react';
 import Link from 'next/link';
 import {ArrowLeft,RotateCcw,Save,Share2,Check} from 'lucide-react';
 import {useAuth} from '@/context/AuthProvider';
+import {StudioProductPicker} from '@/components/StudioProductPicker';
 import {Build,PAINTS,WHEELS,STOCK,normalizeBuild,meshFor,projectMesh} from '@/lib/studio-mesh';
 
 const PRESETS:{label:string;build:Build}[]=[
@@ -26,6 +27,8 @@ function Studio({account}:{account:string}){
  const [elevation,setElevation]=useState(21);
  const [sideBySide,setSideBySide]=useState(false);
  const [vehicleContext,setVehicleContext]=useState('');
+ const [initialBuild,setInitialBuild]=useState<Build>(STOCK);
+ const [initialSet,setInitialSet]=useState(false);
  const drag=useRef<{x:number;y:number;angle:number;elevation:number;pointer:number}|null>(null);
  const [before,setBefore]=useState(false);
  const [notice,setNotice]=useState('');
@@ -49,11 +52,10 @@ function Studio({account}:{account:string}){
   }catch{setNotice('Ce lien de création est invalide.');}
   setReady(true);
  },[key]);
- const faces=useMemo(()=>meshFor(before?STOCK:build),[before,build]);
+ const faces=useMemo(()=>meshFor(before?initialBuild:build),[before,build,initialBuild]);
  const projected=useMemo(()=>projectMesh(faces,angle,zoom,elevation),[faces,angle,zoom,elevation]);
- const baselineFaces=useMemo(()=>meshFor(STOCK),[]);
+ const baselineFaces=useMemo(()=>meshFor(initialBuild),[initialBuild]);
  const baseline=useMemo(()=>sideBySide?projectMesh(baselineFaces,angle,zoom,elevation):[],[baselineFaces,angle,zoom,elevation,sideBySide]);
- const partHref=(category:string)=>'/marketplace/parts?'+new URLSearchParams({category,...(vehicleContext?{vehicle:vehicleContext}:{})}).toString();
  function update(p:Partial<Build>){setBuild(b=>({...b,...p}));setBefore(false);setShareLink('');setNotice('');}
  function apply(b:Build){setBuild(b);setBefore(false);setShareLink('');setNotice('');}
  function persist(next:Saved[]){try{localStorage.setItem(key,JSON.stringify(next));setSaved(next);return true;}catch{setNotice('Impossible de sauvegarder sur cet appareil.');return false;}}
@@ -66,7 +68,8 @@ function Studio({account}:{account:string}){
  const name=PAINTS.find(p=>p.id===build.paint)?.label;
  return <main className="mx-auto max-w-6xl space-y-5 pb-20">
   <Link href="/garage" className="inline-flex min-h-11 items-center gap-2 text-sm text-zinc-400 hover:text-white"><ArrowLeft className="h-4 w-4"/> Mon garage</Link>
-  <header><p className="text-xs font-bold uppercase tracking-[.22em] text-orange-400">VROOQ · STUDIO / CONCEPT LAB</p><h1 className="mt-2 text-3xl font-black tracking-tight text-white sm:text-5xl">Ton style. Ta création.</h1><p className="mt-3 max-w-2xl text-sm leading-6 text-zinc-400">Imagine un nouveau look sur une maquette 3D générique. Tourne autour du véhicule, compare les styles et conserve tes créations avant de passer aux pièces réelles.</p></header>
+  <header><p className="text-xs font-bold uppercase tracking-[.22em] text-orange-400">VROOQ · STUDIO / CONCEPT LAB</p><h1 className="mt-2 text-3xl font-black tracking-tight text-white sm:text-5xl">Ton style. Ta création.</h1><p className="mt-3 max-w-2xl text-sm leading-6 text-zinc-400">Configure d’abord l’apparence actuelle de ta voiture, puis crée une version personnalisée. Les offres réelles sont accessibles dans le Studio. La maquette 3D reste générique tant que le modèle exact n’est pas disponible.</p></header>
+  <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#1b1d21] p-4"><div><h2 className="font-bold text-white">Configuration de départ</h2><p className="mt-1 text-xs text-zinc-400">{initialSet?'Ton apparence actuelle déclarée sert de référence à la comparaison.':'Choisis les couleurs et jantes actuelles, puis définis-les comme référence. Par défaut : maquette argent.'}</p></div><button type="button" onClick={()=>{setInitialBuild({...build});setInitialSet(true);setBefore(false);}} className="min-h-11 rounded-xl border border-orange-500/30 px-4 text-sm font-bold text-orange-300">Définir l’apparence actuelle</button></section>
   <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
    <section className="min-w-0 overflow-hidden rounded-3xl border border-white/10 bg-[#14161b]">
     <div className="flex flex-wrap justify-between gap-2 p-4"><span className="text-xs font-bold uppercase tracking-wider text-zinc-400">Maquette générique · Hatchback</span><button type="button" aria-pressed={before} onClick={()=>{setSideBySide(false);setBefore(v=>!v);}} className="min-h-11 rounded-xl border border-white/15 px-4 text-sm font-bold text-white">{before?'Voir ma création':'Comparer au modèle initial'}</button></div>
@@ -91,6 +94,6 @@ function Studio({account}:{account:string}){
    </section>
   </div>
   <section className="space-y-3 rounded-3xl border border-white/10 bg-[#1b1d21] p-5"><h2 className="text-xl font-black text-white">Mes créations</h2><p className="text-xs text-zinc-400">Enregistrées sur cet appareil, dans l'espace local de ce compte. Pas de synchronisation cloud.</p>{saved.length?<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{saved.map(row=><div key={row.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 p-3"><div className="flex items-center gap-2"><span className="h-8 w-8 rounded-lg" style={{backgroundColor:PAINTS.find(p=>p.id===row.build.paint)?.color}}/><span className="text-sm text-white">{PAINTS.find(p=>p.id===row.build.paint)?.label} · {WHEELS.find(w=>w.id===row.build.wheel)?.label}</span></div><div className="flex gap-2"><button type="button" onClick={()=>apply(row.build)} className="min-h-11 text-xs font-bold text-orange-300">Ouvrir</button><button type="button" onClick={()=>persist(saved.filter(s=>s.id!==row.id))} className="min-h-11 text-xs text-zinc-400">Supprimer</button></div></div>)}</div>:<p className="text-sm text-zinc-400">Aucune création sauvegardée.</p>}</section>
-  <section className="rounded-2xl border border-white/10 p-5"><h2 className="font-bold text-white">Du concept à la réalité</h2><p className="mt-2 text-sm text-zinc-400">Les formes et jantes illustrent un style, pas une référence commerciale. Vérifie dimensions, entraxe, déport, dégagement et conformité avant toute modification. Aucun prix ni compatibilité ne sont estimés.</p><div className="mt-4 space-y-3"><p className="text-xs text-zinc-400">Liste de recherche issue de ton concept. Aucun article n’est réservé ou acheté.</p><div className="grid gap-2 sm:grid-cols-2">{[{label:'Jantes et pneus · '+(WHEELS.find(w=>w.id===build.wheel)?.label||''),category:'roues'},{label:'Peinture et carrosserie · '+name,category:'carrosserie'},...(build.roof?[{label:'Toit noir · covering',category:'carrosserie'}]:[]),...(build.spoiler?[{label:'Aileron et accessoires',category:'accessoires'}]:[]),...(build.tint?[{label:'Vitrage et films',category:'accessoires'}]:[])].map((item,i)=><Link key={i} href={partHref(item.category)} className="flex min-h-12 items-center justify-between gap-2 rounded-xl border border-white/15 px-3 text-sm font-semibold text-white"><span>{item.label}</span><span className="text-xs font-bold text-orange-300">Explorer</span></Link>)}</div>{vehicleContext&&<p className="text-xs text-zinc-400">Le véhicule transmis sera vérifié par la marketplace avant tout filtrage.</p>}</div></section>
+  <StudioProductPicker account={account} vehicleContext={vehicleContext} onVehicleChange={setVehicleContext} />
  </main>;
 }
