@@ -1,5 +1,5 @@
 'use client';
-import {useEffect,useMemo,useState} from 'react';
+import {useEffect,useMemo,useRef,useState} from 'react';
 import Link from 'next/link';
 import {ArrowLeft,RotateCcw,Save,Share2,Check} from 'lucide-react';
 import {useAuth} from '@/context/AuthProvider';
@@ -23,6 +23,10 @@ function Studio({account}:{account:string}){
  const [ready,setReady]=useState(false);
  const [angle,setAngle]=useState(32);
  const [zoom,setZoom]=useState(1);
+ const [elevation,setElevation]=useState(21);
+ const [sideBySide,setSideBySide]=useState(false);
+ const [vehicleContext,setVehicleContext]=useState('');
+ const drag=useRef<{x:number;y:number;angle:number;elevation:number;pointer:number}|null>(null);
  const [before,setBefore]=useState(false);
  const [notice,setNotice]=useState('');
  const [shareLink,setShareLink]=useState('');
@@ -37,6 +41,8 @@ function Studio({account}:{account:string}){
    }));
   }catch{setNotice('Les créations locales ne sont pas accessibles.');}
   try{
+   const candidate=new URLSearchParams(window.location.search).get('vehicle')||'';
+   if(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(candidate))setVehicleContext(candidate);
    const hash=new URLSearchParams(window.location.hash.slice(1));
    const code=hash.get('build');
    if(code&&code.length<=500){const b=normalizeBuild(JSON.parse(code));if(b)setBuild(b);else setNotice('Ce lien de création est invalide.');}
@@ -44,7 +50,10 @@ function Studio({account}:{account:string}){
   setReady(true);
  },[key]);
  const faces=useMemo(()=>meshFor(before?STOCK:build),[before,build]);
- const projected=useMemo(()=>projectMesh(faces,angle,zoom),[faces,angle,zoom]);
+ const projected=useMemo(()=>projectMesh(faces,angle,zoom,elevation),[faces,angle,zoom,elevation]);
+ const baselineFaces=useMemo(()=>meshFor(STOCK),[]);
+ const baseline=useMemo(()=>sideBySide?projectMesh(baselineFaces,angle,zoom,elevation):[],[baselineFaces,angle,zoom,elevation,sideBySide]);
+ const partHref=(category:string)=>'/marketplace/parts?'+new URLSearchParams({category,...(vehicleContext?{vehicle:vehicleContext}:{})}).toString();
  function update(p:Partial<Build>){setBuild(b=>({...b,...p}));setBefore(false);setShareLink('');setNotice('');}
  function apply(b:Build){setBuild(b);setBefore(false);setShareLink('');setNotice('');}
  function persist(next:Saved[]){try{localStorage.setItem(key,JSON.stringify(next));setSaved(next);return true;}catch{setNotice('Impossible de sauvegarder sur cet appareil.');return false;}}
@@ -60,13 +69,16 @@ function Studio({account}:{account:string}){
   <header><p className="text-xs font-bold uppercase tracking-[.22em] text-orange-400">VROOQ · STUDIO / CONCEPT LAB</p><h1 className="mt-2 text-3xl font-black tracking-tight text-white sm:text-5xl">Ton style. Ta création.</h1><p className="mt-3 max-w-2xl text-sm leading-6 text-zinc-400">Imagine un nouveau look sur une maquette 3D générique. Tourne autour du véhicule, compare les styles et conserve tes créations avant de passer aux pièces réelles.</p></header>
   <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
    <section className="min-w-0 overflow-hidden rounded-3xl border border-white/10 bg-[#14161b]">
-    <div className="flex flex-wrap justify-between gap-2 p-4"><span className="text-xs font-bold uppercase tracking-wider text-zinc-400">Maquette générique · Hatchback</span><button type="button" aria-pressed={before} onClick={()=>setBefore(v=>!v)} className="min-h-11 rounded-xl border border-white/15 px-4 text-sm font-bold text-white">{before?'Voir ma création':'Comparer au modèle initial'}</button></div>
-    <svg viewBox="0 0 600 350" role="img" aria-label={'Maquette 3D '+(before?'initiale':name||'personnalisée')+' avec rotation réglable'} className="block w-full">
-      <defs><radialGradient id="studio-bg"><stop stopColor="#373b46"/><stop offset="1" stopColor="#14161b"/></radialGradient></defs><rect width="600" height="350" fill="url(#studio-bg)"/><ellipse cx="300" cy="257" rx="210" ry="32" fill="#090a0d" opacity=".65"/>
-      {projected.map(p=><polygon key={p.i} points={p.points} fill={p.fill} stroke={p.fill} strokeWidth=".45" strokeLinejoin="round"/>)}
-    </svg>
-    <div className="grid gap-4 border-t border-white/10 p-4 sm:grid-cols-2"><label className="text-xs font-semibold text-zinc-300">Rotation · {angle}°<input className="mt-2 block w-full accent-orange-500" type="range" min={-180} max={180} step={2} value={angle} onChange={e=>setAngle(Number(e.target.value))}/></label><label className="text-xs font-semibold text-zinc-300">Zoom · {Math.round(zoom*100)} %<input className="mt-2 block w-full accent-orange-500" type="range" min={.75} max={1.2} step={.05} value={zoom} onChange={e=>setZoom(Number(e.target.value))}/></label></div>
-    <div className="flex flex-wrap gap-2 px-4 pb-4">{[{label:'Avant',a:-90},{label:'Profil',a:0},{label:'Arrière',a:90},{label:'3/4',a:32}].map(v=><button type="button" key={v.label} aria-pressed={angle===v.a} onClick={()=>setAngle(v.a)} className="min-h-11 rounded-lg border border-white/10 px-3 text-xs font-semibold text-white">{v.label}</button>)}</div>
+    <div className="flex flex-wrap justify-between gap-2 p-4"><span className="text-xs font-bold uppercase tracking-wider text-zinc-400">Maquette générique · Hatchback</span><button type="button" aria-pressed={before} onClick={()=>{setSideBySide(false);setBefore(v=>!v);}} className="min-h-11 rounded-xl border border-white/15 px-4 text-sm font-bold text-white">{before?'Voir ma création':'Comparer au modèle initial'}</button></div>
+    <div className="flex flex-wrap items-center justify-between gap-2 px-4 pb-3"><button type="button" aria-pressed={sideBySide} onClick={()=>{setSideBySide(v=>!v);setBefore(false);}} className={'min-h-11 rounded-xl border px-4 text-xs font-bold '+(sideBySide?'border-orange-400 text-orange-200':'border-white/15 text-white')}>Comparaison côte à côte</button><span className="text-xs text-zinc-400">Glisse pour tourner · commandes accessibles ci-dessous</span></div>
+    <div className={sideBySide?'grid gap-px bg-white/10 sm:grid-cols-2':''}>
+     {(sideBySide?[{label:'Modèle initial',polys:baseline},{label:'Ma création',polys:projected}]:[{label:before?'Modèle initial':'Ma création',polys:projected}]).map((scene,i)=><div key={i} className="relative min-w-0 bg-[#14161b]"><span className="absolute left-3 top-3 rounded-lg bg-black/40 px-2 py-1 text-xs text-white">{scene.label}</span><svg viewBox="0 0 600 350" role="img" aria-label={'Maquette 3D : '+scene.label} className="block w-full cursor-grab active:cursor-grabbing" style={{touchAction:'pan-y',background:'radial-gradient(ellipse,#373b46,#14161b)'}} onPointerDown={e=>{if(e.button!==0||drag.current)return;drag.current={x:e.clientX,y:e.clientY,angle,elevation,pointer:e.pointerId};e.currentTarget.setPointerCapture(e.pointerId);}} onPointerMove={e=>{const d=drag.current;if(!d||d.pointer!==e.pointerId)return;setAngle(((Math.round(d.angle+(e.clientX-d.x)*.7)+180)%360+360)%360-180);if(e.pointerType!=='touch')setElevation(Math.max(5,Math.min(65,Math.round(d.elevation+(e.clientY-d.y)*.3))));}} onPointerUp={e=>{if(drag.current?.pointer===e.pointerId)drag.current=null;}} onPointerCancel={e=>{if(drag.current?.pointer===e.pointerId)drag.current=null;}} onLostPointerCapture={e=>{if(drag.current?.pointer===e.pointerId)drag.current=null;}}>
+       <ellipse cx="300" cy="257" rx="210" ry="32" fill="#090a0d" opacity=".65"/>
+       {scene.polys.map(poly=><polygon key={poly.i} points={poly.points} fill={poly.fill} stroke={poly.fill} strokeWidth=".4" strokeLinejoin="round"/>)}
+     </svg></div>)}
+    </div>
+    <div className="grid gap-4 border-t border-white/10 p-4 sm:grid-cols-3"><label className="text-xs font-semibold text-zinc-300">Rotation · {angle}°<input className="mt-2 block w-full accent-orange-500" type="range" min={-180} max={180} step={1} value={angle} onChange={e=>setAngle(Number(e.target.value))}/></label><label className="text-xs font-semibold text-zinc-300">Hauteur · {elevation}°<input className="mt-2 block w-full accent-orange-500" type="range" min={5} max={65} step={1} value={elevation} onChange={e=>setElevation(Number(e.target.value))}/></label><label className="text-xs font-semibold text-zinc-300">Zoom · {Math.round(zoom*100)} %<input className="mt-2 block w-full accent-orange-500" type="range" min={.75} max={1.2} step={.05} value={zoom} onChange={e=>setZoom(Number(e.target.value))}/></label></div>
+    <div className="flex flex-wrap gap-2 px-4 pb-4">{[{label:'Avant',a:-90},{label:'Profil',a:0},{label:'Arrière',a:90},{label:'3/4 avant',a:-32},{label:'3/4 arrière',a:32}].map(v=><button type="button" key={v.label} aria-pressed={angle===v.a} onClick={()=>setAngle(v.a)} className="min-h-11 rounded-lg border border-white/10 px-3 text-xs font-semibold text-white">{v.label}</button>)}</div>
    </section>
    <section className="space-y-5 rounded-3xl border border-white/10 bg-[#1b1d21] p-5">
     <div><h2 className="text-lg font-black text-white">Packs de style</h2><div className="mt-3 grid grid-cols-2 gap-2">{PRESETS.map(p=><button key={p.label} type="button" onClick={()=>apply(p.build)} className="min-h-11 rounded-xl border border-white/15 px-3 text-sm font-semibold text-white hover:border-orange-400">{p.label}</button>)}</div></div>
@@ -79,6 +91,6 @@ function Studio({account}:{account:string}){
    </section>
   </div>
   <section className="space-y-3 rounded-3xl border border-white/10 bg-[#1b1d21] p-5"><h2 className="text-xl font-black text-white">Mes créations</h2><p className="text-xs text-zinc-400">Enregistrées sur cet appareil, dans l'espace local de ce compte. Pas de synchronisation cloud.</p>{saved.length?<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{saved.map(row=><div key={row.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 p-3"><div className="flex items-center gap-2"><span className="h-8 w-8 rounded-lg" style={{backgroundColor:PAINTS.find(p=>p.id===row.build.paint)?.color}}/><span className="text-sm text-white">{PAINTS.find(p=>p.id===row.build.paint)?.label} · {WHEELS.find(w=>w.id===row.build.wheel)?.label}</span></div><div className="flex gap-2"><button type="button" onClick={()=>apply(row.build)} className="min-h-11 text-xs font-bold text-orange-300">Ouvrir</button><button type="button" onClick={()=>persist(saved.filter(s=>s.id!==row.id))} className="min-h-11 text-xs text-zinc-400">Supprimer</button></div></div>)}</div>:<p className="text-sm text-zinc-400">Aucune création sauvegardée.</p>}</section>
-  <section className="rounded-2xl border border-white/10 p-5"><h2 className="font-bold text-white">Du concept à la réalité</h2><p className="mt-2 text-sm text-zinc-400">Les formes et jantes illustrent un style, pas une référence commerciale. Vérifie dimensions, entraxe, déport, dégagement et conformité avant toute modification. Aucun prix ni compatibilité ne sont estimés.</p><Link href="/marketplace/parts?category=roues" className="mt-4 inline-flex min-h-11 items-center rounded-xl border border-orange-500/30 px-4 text-sm font-bold text-orange-300">Explorer les roues et pneus en vente</Link></section>
+  <section className="rounded-2xl border border-white/10 p-5"><h2 className="font-bold text-white">Du concept à la réalité</h2><p className="mt-2 text-sm text-zinc-400">Les formes et jantes illustrent un style, pas une référence commerciale. Vérifie dimensions, entraxe, déport, dégagement et conformité avant toute modification. Aucun prix ni compatibilité ne sont estimés.</p><div className="mt-4 space-y-3"><p className="text-xs text-zinc-400">Liste de recherche issue de ton concept. Aucun article n’est réservé ou acheté.</p><div className="grid gap-2 sm:grid-cols-2">{[{label:'Jantes et pneus · '+(WHEELS.find(w=>w.id===build.wheel)?.label||''),category:'roues'},{label:'Peinture et carrosserie · '+name,category:'carrosserie'},...(build.roof?[{label:'Toit noir · covering',category:'carrosserie'}]:[]),...(build.spoiler?[{label:'Aileron et accessoires',category:'accessoires'}]:[]),...(build.tint?[{label:'Vitrage et films',category:'accessoires'}]:[])].map((item,i)=><Link key={i} href={partHref(item.category)} className="flex min-h-12 items-center justify-between gap-2 rounded-xl border border-white/15 px-3 text-sm font-semibold text-white"><span>{item.label}</span><span className="text-xs font-bold text-orange-300">Explorer</span></Link>)}</div>{vehicleContext&&<p className="text-xs text-zinc-400">Le véhicule transmis sera vérifié par la marketplace avant tout filtrage.</p>}</div></section>
  </main>;
 }
