@@ -33,6 +33,11 @@ export function VrooqTV() {
     // Local comments state per video
     const [videoComments, setVideoComments] = useState<Record<string, any[]>>({});
     const [commentInput, setCommentInput] = useState('');
+    const [commentLoad, setCommentLoad] = useState<{ postId: string; status: 'loading' | 'ready' | 'error' } | null>(null);
+    const [commentRetry, setCommentRetry] = useState(0);
+    const [commentSending, setCommentSending] = useState(false);
+    const commentSendLock = useRef(false);
+    const [commentSendError, setCommentSendError] = useState<{ postId: string; message: string } | null>(null);
 
     // UI overlays
     const [showComments, setShowComments] = useState(false);
@@ -155,32 +160,42 @@ export function VrooqTV() {
     }, []);
 
     useEffect(() => {
+        setCommentInput('');
+        setCommentSendError(null);
+    }, [activeVideo?.id]);
+
+    useEffect(() => {
         if (!showComments || !activeVideo?.id) return;
         const postId = activeVideo.id;
         let cancelled = false;
+        setCommentLoad({ postId, status: 'loading' });
         const loadComments = async () => {
-            const { data, error } = await supabase.from('post_comments')
-                .select('id,author_username,comment_text,created_at')
-                .eq('post_id', postId)
-                .order('created_at', { ascending: false });
-            if (cancelled) return;
-            if (error) {
-                console.warn('VROOQ TV comments unavailable:', error.message);
-                return;
+            try {
+                const { data, error } = await supabase.from('post_comments')
+                    .select('id,author_username,comment_text,created_at')
+                    .eq('post_id', postId)
+                    .order('created_at', { ascending: false });
+                if (cancelled) return;
+                if (error) throw error;
+                setVideoComments(prev => ({
+                    ...prev,
+                    [postId]: (data || []).map(row => ({
+                        id: row.id,
+                        username: '@' + (row.author_username || 'membre').replace(/^@/, ''),
+                        text: row.comment_text,
+                        created_at: row.created_at
+                    }))
+                }));
+                setCommentLoad({ postId, status: 'ready' });
+            } catch {
+                if (!cancelled) setCommentLoad({ postId, status: 'error' });
             }
-            setVideoComments(prev => ({
-                ...prev,
-                [postId]: (data || []).map(row => ({
-                    id: row.id,
-                    username: '@' + row.author_username.replace(/^@/, ''),
-                    text: row.comment_text,
-                    created_at: row.created_at
-                }))
-            }));
         };
         void loadComments();
         return () => { cancelled = true; };
-    }, [showComments, activeVideo?.id]);
+    }, [showComments, activeVideo?.id, commentRetry]);
+
+    const commentsReady = Boolean(activeVideo && commentLoad?.postId === activeVideo.id && commentLoad?.status === 'ready');
 
     const togglePlayback = () => {
         if (!videoRef.current) return;
@@ -267,35 +282,44 @@ export function VrooqTV() {
 
     const handleSendComment = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!commentInput.trim() || !activeVideo || !user) return;
+        if (!commentInput.trim() || !activeVideo || !user || !commentsReady || commentSendLock.current) return;
         const text = commentInput.trim();
-        const { data: profile, error: profileError } = await supabase.from('profiles').select('username').eq('id', user.id).single();
-        if (profileError || !profile?.username) {
-            alert('Impossible de vérifier ton profil. Réessaie.');
+        const postId = activeVideo.id;
+        if (text.length > 2000) {
+            setCommentSendError({ postId, message: 'Le commentaire ne doit pas dépasser 2 000 caractères.' });
             return;
         }
-        const { data, error } = await supabase.from('post_comments').insert({
-            post_id: activeVideo.id,
-            author_id: user.id,
-            author_username: profile.username,
-            comment_text: text
-        }).select('id,author_username,comment_text,created_at').single();
-        if (error || !data) {
-            alert('Le commentaire n’a pas été enregistré. Réessaie.');
-            return;
+        commentSendLock.current = true;
+        setCommentSending(true);
+        setCommentSendError(null);
+        try {
+            const { data: profile, error: profileError } = await supabase.from('profiles').select('username').eq('id', user.id).single();
+            if (profileError || !profile?.username) throw new Error('Profil indisponible');
+            const { data, error } = await supabase.from('post_comments').insert({
+                post_id: postId,
+                author_id: user.id,
+                author_username: profile.username,
+                comment_text: text
+            }).select('id,author_username,comment_text,created_at').single();
+            if (error || !data) throw new Error('Commentaire non confirmé');
+            setVideoComments(prev => ({
+                ...prev,
+                [postId]: [{
+                    id: data.id,
+                    username: '@' + data.author_username.replace(/^@/, ''),
+                    text: data.comment_text,
+                    created_at: data.created_at
+                }, ...(prev[postId] || []).filter(row => row.id !== data.id)]
+            }));
+            setVideoStack(prev => prev.map(v => v.id === postId
+                ? { ...v, comments: v.comments + 1 } : v));
+            setCommentInput(prev => prev.trim() === text ? '' : prev);
+        } catch {
+            setCommentSendError({ postId, message: 'Enregistrement non confirmé. Vérifie les commentaires avant de réessayer.' });
+        } finally {
+            commentSendLock.current = false;
+            setCommentSending(false);
         }
-        setVideoComments(prev => ({
-            ...prev,
-            [activeVideo.id]: [{
-                id: data.id,
-                username: '@' + data.author_username.replace(/^@/, ''),
-                text: data.comment_text,
-                created_at: data.created_at
-            }, ...(prev[activeVideo.id] || [])]
-        }));
-        setVideoStack(prev => prev.map(v => v.id === activeVideo.id
-            ? { ...v, comments: v.comments + 1 } : v));
-        setCommentInput('');
     };
 
     return (
@@ -487,8 +511,9 @@ export function VrooqTV() {
                                 </div>
 
                                 <div className="flex-1 overflow-y-auto py-3 space-y-3 custom-scrollbar text-[10px]">
-                                    {getCommentsList().length === 0 && <p className="text-zinc-400 text-center py-6">Aucun commentaire pour le moment.</p>}
-                                    {getCommentsList().map((c: any) => (
+                                    {!commentsReady && (commentLoad?.postId === activeVideo?.id && commentLoad?.status === 'error' ? <div role="alert" className="text-zinc-300 text-center py-4"><p>Impossible de charger les commentaires.</p><button type="button" onClick={() => setCommentRetry(n => n + 1)} className="mt-2 underline">Réessayer</button></div> : <p role="status" className="text-zinc-400 text-center py-6">Chargement des commentaires…</p>)}
+                                    {commentsReady && getCommentsList().length === 0 && <p className="text-zinc-400 text-center py-6">Aucun commentaire pour le moment.</p>}
+                                    {commentsReady && getCommentsList().map((c: any) => (
                                         <div key={c.id} className="bg-white/2 p-2 rounded-lg border border-white/5">
                                             <p className="font-bold text-signal-orange">{c.username}</p>
                                             <p className="text-zinc-300 mt-0.5">{c.text}</p>
@@ -496,16 +521,19 @@ export function VrooqTV() {
                                     ))}
                                 </div>
 
+                                {commentSendError?.postId === activeVideo?.id && <p role="alert" className="text-xs text-amber-200">{commentSendError?.message}</p>}
                                 <form onSubmit={handleSendComment} className="flex gap-1.5 border-t border-white/5 pt-2">
                                     <input 
                                         type="text" 
                                         value={commentInput}
                                         onChange={e => setCommentInput(e.target.value)}
                                         aria-label="Ton commentaire"
+                                        maxLength={2000}
+                                        disabled={commentSending || !commentsReady || !user}
                                         placeholder="Écrire un commentaire…" 
                                         className="flex-1 bg-white/5 border border-white/8 rounded-xl px-3 py-2 text-white placeholder-text-muted text-[10px] focus:outline-none focus:border-signal-orange/30"
                                     />
-                                    <button type="submit" aria-label="Envoyer le commentaire" disabled={!user || !commentInput.trim()} className="p-2 bg-signal-orange hover:bg-orange-600 text-white rounded-xl active:scale-95 transition-all">
+                                    <button type="submit" aria-label="Envoyer le commentaire" disabled={!user || !commentInput.trim() || !commentsReady || commentSending} className="p-2 bg-signal-orange hover:bg-orange-600 text-white rounded-xl active:scale-95 transition-all">
                                         <Send className="h-3.5 w-3.5" />
                                     </button>
                                 </form>
