@@ -1,0 +1,24 @@
+name: Studio real asset import gate
+on:
+  pull_request:
+    paths:
+      - 'web/scripts/import-studio-pilot.mjs'
+      - '.github/workflows/studio-pilot-import.yml'
+permissions:
+  contents: read
+concurrency:
+  group: studio-pilot-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  actual-binary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Download pinned licensed candidate and verify binary
+        run: node web/scripts/import-studio-pilot.mjs
+      - name: Inspect verified asset metadata
+        run: cat web/public/studio-pilot/manifest.json

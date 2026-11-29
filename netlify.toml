@@ -4,7 +4,7 @@
   publish = ".next"
 
 [context.deploy-preview]
-  command = "node scripts/import-studio-pilot.mjs && npm run build"
+  command = "node scripts/import-studio-pilot.mjs --optional && npm run build"
 
 [[plugins]]
   package = "@netlify/plugin-nextjs"
