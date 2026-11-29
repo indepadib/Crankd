@@ -50,6 +50,8 @@ function AddVehicleForm() {
   const [joinClubs,setJoinClubs] = useState(false);
   const [saving,setSaving] = useState(false);
   const saveLock = useRef(false);
+  const pendingVehicle = useRef<{id:string;owner_id:string;make:string;model:string;year:number}|null>(null);
+  const [retryPending,setRetryPending] = useState(false);
   const [registered,setRegistered] = useState(false);
   const [savedId,setSavedId] = useState('');
   const [notice,setNotice] = useState('');
@@ -87,12 +89,30 @@ function AddVehicleForm() {
     try {
       const {data:auth,error:authError} = await supabase.auth.getUser();
       if (authError || auth.user?.id !== user.id) throw new Error('Connecte-toi pour enregistrer ta voiture.');
-      const {data:vehicle,error:vehicleError} = await supabase.from('vehicles').insert({
-        owner_id:user.id, make:make.trim(), model:model.trim(), year:modelYear,
-      }).select('id').single();
-      if (vehicleError || !vehicle) throw new Error('Impossible d’enregistrer la voiture. Réessaie.');
-
-      const id = String(vehicle.id);
+      const isRetry = pendingVehicle.current !== null;
+      if (!pendingVehicle.current) {
+        pendingVehicle.current = {id:crypto.randomUUID(),owner_id:user.id,make:make.trim(),model:model.trim(),year:modelYear};
+        setRetryPending(true);
+      }
+      const payload = pendingVehicle.current;
+      if (payload.owner_id !== user.id) throw new Error('Compte modifié.');
+      const verifyExisting = async () => {
+        const {data,error:readError} = await supabase.from('vehicles').select('id,owner_id,make,model,year')
+          .eq('id',payload.id).eq('owner_id',payload.owner_id).maybeSingle();
+        if (readError) throw readError;
+        if (!data) return false;
+        if (data.make !== payload.make || data.model !== payload.model || data.year !== payload.year) {
+          throw new Error('Enregistrement différent.');
+        }
+        return true;
+      };
+      if (!(isRetry && await verifyExisting())) {
+        const {data:vehicle,error:vehicleError} = await supabase.from('vehicles').insert(payload).select('id').single();
+        if ((vehicleError || !vehicle) && !(await verifyExisting())) throw new Error('Enregistrement non confirmé.');
+      }
+      const id = payload.id;
+      pendingVehicle.current = null;
+      setRetryPending(false);
       setSavedId(id);
       vehicleConfirmed = true;
       setRegistered(true);
@@ -125,7 +145,7 @@ function AddVehicleForm() {
       }
     } catch {
       if (vehicleConfirmed) warnings.push('Certaines informations complémentaires restent à vérifier dans ton garage.');
-      else setError('Enregistrement non confirmé. Vérifie ton garage avant de réessayer.');
+      else setError(pendingVehicle.current ? 'Enregistrement non confirmé. Vérifie et réessaie : le même identifiant sera utilisé.' : 'Impossible de confirmer ta session. Reconnecte-toi si nécessaire.');
     } finally {
       setNotice(warnings.join(' '));
       saveLock.current = false;
@@ -160,6 +180,7 @@ function AddVehicleForm() {
       ) : (
         <>
           <form onSubmit={onSubmit} className="space-y-6 rounded-3xl border border-white/10 bg-[#1b1c1e] p-5 sm:p-7">
+            <fieldset disabled={saving || retryPending} className="min-w-0 space-y-6 disabled:opacity-70">
             <div className="grid gap-4 sm:grid-cols-2">
               <VehicleMakeModelPicker className="sm:col-span-2" make={make} model={model} onMakeChange={setMake} onModelChange={setModel} />
               <label className="text-sm font-semibold text-zinc-200">Année *<input className={field} required type="number" min={1950} max={new Date().getFullYear()+2} value={year} onChange={e=>setYear(e.target.value)} placeholder="2014"/></label>
@@ -202,9 +223,10 @@ function AddVehicleForm() {
               </div>
             )}
             <p className="flex items-start gap-2 text-xs leading-6 text-zinc-400"><ShieldAlert className="mt-1 h-4 w-4 shrink-0 text-orange-400"/> Aucune base de VIN marocain ou catalogue OEM sous licence n’est encore connectée. Les caractéristiques et compatibilités restent déclaratives, jamais certifiées automatiquement.</p>
+            </fieldset>
             {error && <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200">{error}</p>}
             <button type="submit" disabled={saving||authLoading} className="flex w-full items-center justify-center gap-2 rounded-xl bg-orange-500 px-5 py-4 text-sm font-black text-black hover:bg-orange-400 disabled:opacity-40">
-              {saving ? 'Enregistrement…' : 'Enregistrer ma voiture'}<ArrowRight className="h-4 w-4"/>
+              {saving ? 'Enregistrement…' : retryPending ? 'Vérifier et réessayer' : 'Enregistrer ma voiture'}<ArrowRight className="h-4 w-4"/>
             </button>
           </form>
         </>
