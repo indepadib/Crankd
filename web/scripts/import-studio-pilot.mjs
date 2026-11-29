@@ -1,0 +1,21 @@
+import {mkdir,writeFile,readFile} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+const source='https://raw.githubusercontent.com/lukaizj/car-mod-saas/2a4cbf3b06769d7dff84bfdd3d1f445ef672be1a/public/models/bmw-m4.web.glb';
+const hash='1a072ff0aee180b1c13d60c0ae47c93e7c151240c532b60101449a651531b3e1';
+const size=3886832;
+const dir=new URL('../public/studio-pilot/',import.meta.url),file=new URL('bmw-m4.web.glb',dir);
+const valid=b=>b.length===size&&b.toString('ascii',0,4)==='glTF'&&b.readUInt32LE(4)===2&&b.readUInt32LE(8)===b.length&&createHash('sha256').update(b).digest('hex')===hash;
+let bytes;try{bytes=await readFile(file);}catch{}
+if(!bytes||!valid(bytes)){
+ const response=await fetch(source,{redirect:'error',signal:AbortSignal.timeout(30000)});
+ if(!response.ok||!response.body)throw Error('Pinned BMW asset unavailable: '+response.status);
+ const reader=response.body.getReader(),chunks=[];let length=0;
+ try{while(true){const {done,value}=await reader.read();if(done)break;length+=value.byteLength;if(length>size){await reader.cancel();throw Error('BMW size mismatch');}chunks.push(Buffer.from(value));}}finally{reader.releaseLock();}
+ bytes=Buffer.concat(chunks);if(!valid(bytes))throw Error('BMW GLB integrity failure');
+ await mkdir(dir,{recursive:true});await writeFile(file,bytes);
+}
+const length=bytes.readUInt32LE(12);
+if(bytes.readUInt32LE(16)!==0x4e4f534a||20+length>bytes.length)throw Error('Invalid GLB JSON chunk');
+const model=JSON.parse(bytes.subarray(20,20+length).toString('utf8'));
+if(model.buffers?.length!==1||model.buffers.some(b=>b.uri!==undefined)||model.images?.some(i=>i.uri!==undefined))throw Error('External assets rejected');
+console.log('BMW M4 actual GLB imported and SHA-256 verified',bytes.length,'bytes; materials:',JSON.stringify((model.materials??[]).map(m=>m.name)));console.log('Extensions:',JSON.stringify(model.extensionsUsed??[]));

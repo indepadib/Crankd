@@ -2,12 +2,15 @@
 import {useEffect,useRef,useState} from 'react';
 import {Box3,Vector3,Scene,Color,PerspectiveCamera,WebGLRenderer,PMREMGenerator,ACESFilmicToneMapping,SRGBColorSpace,AmbientLight,DirectionalLight,PlaneGeometry,Mesh,MeshStandardMaterial} from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 
 const BENCHMARK='https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/e124e8d8d7330a5372bc2b4d00d39a4a9d7997ea/Models/CarConcept/glTF-Binary/CarConcept.glb';
+const BMW='/studio-pilot/bmw-m4.web.glb';
+const BMW_HASH='1a072ff0aee180b1c13d60c0ae47c93e7c151240c532b60101449a651531b3e1';
 const LIMIT=20*1024*1024;
-const ALLOWED=new Set(['KHR_materials_clearcoat','KHR_materials_emissive_strength','KHR_materials_iridescence','KHR_materials_transmission','KHR_materials_variants','KHR_texture_transform','KHR_materials_ior','KHR_materials_specular']);
+const ALLOWED=new Set(['KHR_materials_clearcoat','KHR_materials_emissive_strength','KHR_materials_iridescence','KHR_materials_transmission','KHR_materials_variants','KHR_texture_transform','KHR_materials_ior','KHR_materials_specular','EXT_meshopt_compression','EXT_texture_webp','KHR_mesh_quantization']);
 const COLORS=[['Rouge candy','#b41c30'],['Graphite','#31373f'],['Blanc nacré','#dce3e9'],['Bleu nuit','#1b3e79'],['Vert profond','#244b3c']];
 function validate(bytes){
  const d=new DataView(bytes);
@@ -18,8 +21,8 @@ function validate(bytes){
  if((doc.nodes?.length??0)>600||(doc.meshes?.length??0)>250||(doc.images?.length??0)>40||doc.accessors?.some(a=>!Number.isSafeInteger(a.count)||a.count<0||a.count>600000))throw Error('Actif trop complexe pour cette prévisualisation');
  return doc;
 }
-async function fetchBenchmark(signal){
- const r=await fetch(BENCHMARK,{signal,credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'});if(!r.ok||!r.body)throw Error('Source de référence indisponible');
+async function fetchBenchmark(signal,url=BENCHMARK){
+ const r=await fetch(url,{signal,credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'});if(!r.ok||!r.body)throw Error('Source de référence indisponible');
  const reader=r.body.getReader(),chunks=[];let size=0;
  try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>LIMIT){await reader.cancel();throw Error('Modèle trop volumineux');}chunks.push(value);}}finally{reader.releaseLock();}
  const out=new Uint8Array(size);let offset=0;for(const chunk of chunks){out.set(chunk,offset);offset+=chunk.length;}return out.buffer;
@@ -38,15 +41,17 @@ export function StudioPbrPreview(){
   const lost=e=>{e.preventDefault();fail('Contexte graphique perdu. Relance le modèle.');};
   void(async()=>{
    try{
-    const bytes=source.file?await source.file.arrayBuffer():await fetchBenchmark(controller.signal);
-    if(disposed)return;validate(bytes);
+    const bytes=source.file?await source.file.arrayBuffer():await fetchBenchmark(controller.signal,source.bmw?BMW:BENCHMARK);
+    if(disposed)return;
+    if(source.bmw){const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');if(digest!==BMW_HASH)throw Error('Intégrité du fichier BMW incorrecte');}
+    validate(bytes);
     renderer=new WebGLRenderer({antialias:true,alpha:false,powerPreference:'low-power'});
     renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.8));renderer.outputColorSpace=SRGBColorSpace;renderer.toneMapping=ACESFilmicToneMapping;renderer.toneMappingExposure=1.1;
     renderer.domElement.setAttribute('aria-label','Vue 3D interactive du modèle de référence');renderer.domElement.style.display='block';renderer.domElement.style.width='100%';renderer.domElement.style.height='100%';host.replaceChildren(renderer.domElement);renderer.domElement.addEventListener('webglcontextlost',lost);
     scene=new Scene();scene.background=new Color('#202329');camera=new PerspectiveCamera(38,1,.05,100);
     const pmrem=new PMREMGenerator(renderer);room=new RoomEnvironment();env=pmrem.fromScene(room,.04);scene.environment=env.texture;pmrem.dispose();room.dispose();room=null;
     const key=new DirectionalLight('#fff3e8',2.4);key.position.set(4,7,5);scene.add(key);const fill=new DirectionalLight('#d5e5ff',1.6);fill.position.set(-4,3,-5);scene.add(fill,new AmbientLight('#ffffff',.45));
-    const gltf=await new GLTFLoader().parseAsync(bytes,'');if(disposed){disposeObject(gltf.scene);return;}
+    const gltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(bytes,'');if(disposed){disposeObject(gltf.scene);return;}
     model=gltf.scene;scene.add(model);
     const box=new Box3().setFromObject(model),size=box.getSize(new Vector3()),center=box.getCenter(new Vector3()),span=Math.max(size.x,size.y,size.z);
     if(!Number.isFinite(span)||span<=0)throw Error('Géométrie vide');
@@ -65,12 +70,13 @@ export function StudioPbrPreview(){
  },[source]);
  function loadFile(e){const file=e.target.files?.[0];e.target.value='';if(!file)return;if(!file.name.toLowerCase().endsWith('.glb')||file.size>LIMIT){setError('Choisis un GLB de 20 Mo maximum.');return;}setSource({file});}
  return <section className="overflow-hidden rounded-3xl border border-white/10 bg-[#15171b]">
-  <header className="flex flex-wrap items-start justify-between gap-4 p-5 sm:p-7"><div><p className="text-xs font-bold uppercase tracking-[.2em] text-orange-400">VROOQ Studio · laboratoire visuel</p><h2 className="mt-2 text-2xl font-black text-white sm:text-3xl">Configurateur haute fidélité</h2><p className="mt-2 max-w-xl text-sm text-zinc-400">Rendu PBR, peinture métallique, matériaux texturés et réflexions. Modèle de référence, pas une voiture homologuée ni une annonce commerciale.</p></div><span className="rounded-full border border-white/15 px-3 py-2 text-xs text-zinc-300">Préversion · QA</span></header>
-  <div className="relative aspect-[16/10] min-h-[240px] overflow-hidden bg-[#202329]"><div ref={mount} className="absolute inset-0"/>{status!=='ready'&&<div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#202329] p-5 text-center"><p className="text-lg font-bold text-white">{status==='loading'?'Chargement des matériaux et de la géométrie…':status==='error'?'Le rendu n’a pas pu être chargé':'Découvre le rendu de référence'}</p><p className="max-w-sm text-sm text-zinc-400">{error||'Le modèle de référence est chargé uniquement à ta demande. Aucun téléchargement permanent.'}</p>{status!=='loading'&&<button type="button" onClick={()=>setSource({benchmark:true})} className="min-h-12 rounded-xl bg-orange-500 px-5 font-bold text-black">Charger le modèle de référence</button>}</div>}</div>
+  <header className="flex flex-wrap items-start justify-between gap-4 p-5 sm:p-7"><div><p className="text-xs font-bold uppercase tracking-[.2em] text-orange-400">VROOQ Studio · laboratoire visuel</p><h2 className="mt-2 text-2xl font-black text-white sm:text-3xl">{source?.bmw?'BMW M4 Competition M Package':source?.file?'Inspection du fichier local':'Configurateur haute fidélité'}</h2><p className="mt-2 max-w-xl text-sm text-zinc-400">Rendu PBR, peinture métallique, matériaux texturés et réflexions. Modèle de référence, pas une voiture homologuée ni une annonce commerciale.</p></div><span className="rounded-full border border-white/15 px-3 py-2 text-xs text-zinc-300">Préversion · QA</span></header>
+  <div className="relative aspect-[16/10] min-h-[240px] overflow-hidden bg-[#202329]"><div ref={mount} className="absolute inset-0"/>{status!=='ready'&&<div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#202329] p-5 text-center"><p className="text-lg font-bold text-white">{status==='loading'?'Chargement des matériaux et de la géométrie…':status==='error'?'Le rendu n’a pas pu être chargé':'Découvre le rendu de référence'}</p><p className="max-w-sm text-sm text-zinc-400">{error||'Le modèle de référence est chargé uniquement à ta demande. Aucun téléchargement permanent.'}</p>{status!=='loading'&&<div className="flex flex-wrap justify-center gap-2"><button type="button" onClick={()=>setSource({bmw:true})} className="min-h-12 rounded-xl bg-orange-500 px-5 font-bold text-black">Charger la BMW M4</button><button type="button" onClick={()=>setSource({benchmark:true})} className="min-h-12 rounded-xl border border-white/20 px-5 font-bold text-white">Référence Khronos</button></div>}</div>}</div>
   <div className="space-y-5 p-5 sm:p-7">
    {status==='ready'&&<><div className="flex flex-wrap gap-2">{[['Vue 3/4','quarter'],['Avant','front'],['Profil','side'],['Arrière','rear'],['Vue rapprochée','cabin']].map(([label,id])=><button key={id} type="button" onClick={()=>engine.current?.view(id)} className="min-h-11 rounded-xl border border-white/15 px-4 text-xs font-bold text-white">{label}</button>)}</div>{paintCount>0&&<div><h3 className="text-sm font-bold text-white">Peinture de démonstration</h3><div className="mt-3 flex flex-wrap gap-3">{COLORS.map(([label,hex])=><button key={hex} type="button" aria-label={label} title={label} aria-pressed={paint===hex} onClick={()=>{engine.current?.paint(hex);setPaint(hex);}} className={'h-12 w-12 rounded-full border-2 '+(paint===hex?'border-orange-400':'border-white/20')} style={{backgroundColor:hex}}/>)}</div></div>}</>}
    {error&&status==='ready'&&<p role="alert" className="text-xs text-amber-200">{error}</p>}
-   <div className="flex flex-wrap gap-3"><label className="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-white/20 px-4 text-sm font-semibold text-white">Inspecter un GLB local<input type="file" accept=".glb" className="sr-only" onChange={loadFile}/></label>{source&&<button type="button" onClick={()=>{setSource(null);setStatus('idle');setError('');}} className="min-h-11 px-3 text-sm text-zinc-400">Fermer le modèle</button>}</div>
+   <div className="flex flex-wrap gap-3"><button type="button" onClick={()=>setSource({bmw:true})} className="min-h-11 rounded-xl border border-orange-500/40 px-4 text-sm font-bold text-orange-300">BMW M4</button><button type="button" onClick={()=>setSource({benchmark:true})} className="min-h-11 rounded-xl border border-white/20 px-4 text-sm font-semibold text-white">Khronos Concept</button><label className="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-white/20 px-4 text-sm font-semibold text-white">Inspecter un GLB local<input type="file" accept=".glb" className="sr-only" onChange={loadFile}/></label>{source&&<button type="button" onClick={()=>{setSource(null);setStatus('idle');setError('');}} className="min-h-11 px-3 text-sm text-zinc-400">Fermer le modèle</button>}</div>
+   {source?.bmw&&<p className="text-xs leading-5 text-zinc-400">BMW M4 Competition M Package · SRT Performance, <a href="https://sketchfab.com/3d-models/bmw-m4-competition-m-package-5c0a2dafb1ad408d9fc9eeef9aee531b" className="underline" target="_blank" rel="noreferrer">source</a> · <a href="https://creativecommons.org/licenses/by/4.0/" className="underline" target="_blank" rel="noreferrer">CC BY 4.0</a>. Dérivé optimisé par lukaizj/car-mod-saas : compression Meshopt et WebP, textures limitées à 512 px, retrait de quatre maillages et trois textures. Préversion visuelle, non affiliée à BMW, droits des marques à revoir.</p>}
    <p className="text-xs leading-5 text-zinc-400">Référence : Car Concept, Eric Chadwick / Darmstadt Graphics Group GmbH (2024), CC BY 4.0. <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept" target="_blank" rel="noreferrer" className="underline">Source et licences</a>. Marques Khronos présentes dans l’actif d’origine ; aucune affiliation. Démonstration technique uniquement. Les fichiers locaux restent dans ton navigateur.</p>
   </div>
  </section>;
