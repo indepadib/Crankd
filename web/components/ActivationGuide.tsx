@@ -46,39 +46,50 @@ export function ActivationGuide() {
   const [step,setStep] = useState(0);
   const [progress,setProgress] = useState<Progress>(emptyProgress);
   const [checking,setChecking] = useState(false);
-  const [ready,setReady] = useState(false);
-  const loadedUser = useRef<string|null>(null);
-  const key = user ? storageKey(user.id) : '';
+  const [readyUser,setReadyUser] = useState<string|null>(null);
+  const [checkError,setCheckError] = useState(false);
+  const refreshSequence = useRef(0);
+  const userId = user?.id;
+  const accountIntent = user?.user_metadata?.account_intent;
+  const ready = !!userId && readyUser === userId;
+  const key = userId ? storageKey(userId) : '';
 
   useEffect(()=>{
-    if(loading||!user) return;
-    if(loadedUser.current===user.id) return;
-    loadedUser.current=user.id;
-    let saved: {goal?:Goal;step?:number;dismissed?:boolean}|null = null;
-    try {saved=JSON.parse(localStorage.getItem(storageKey(user.id)) || 'null');}catch{}
-    const storedGoal = saved?.goal && journeys[saved.goal] ? saved.goal : (user.user_metadata?.account_intent==='sell'?'sell': 'buy');
-    const storedStep = Math.max(0,Math.min(Number(saved?.step)||0,journeys[storedGoal].length-1));
+    if(loading||!userId) return;
+    ++refreshSequence.current;
+    let saved: {goal?:Goal|null;step?:number;dismissed?:boolean}|null = null;
+    try {saved=JSON.parse(localStorage.getItem(storageKey(userId)) || 'null');}catch{}
+    const initialGoal = goals.find(g=>g.id===accountIntent)?.id ?? null;
+    const storedGoal = saved?.goal === null ? null : goals.find(g=>g.id===saved?.goal)?.id ?? initialGoal;
+    const storedStep = storedGoal ? Math.max(0,Math.min(Math.trunc(Number(saved?.step)||0),journeys[storedGoal].length-1)) : 0;
     const frame=requestAnimationFrame(()=>{
       setGoal(storedGoal);
       setStep(storedStep);
-      setOpened(!saved?.dismissed);
-      setReady(true);
+      setOpened(saved?.dismissed !== true);
+      setProgress(emptyProgress);
+      setChecking(false);
+      setCheckError(false);
+      setReadyUser(userId);
     });
-    return ()=>cancelAnimationFrame(frame);
-  },[user,loading]);
+    return ()=>{cancelAnimationFrame(frame); ++refreshSequence.current;};
+  },[userId,accountIntent,loading]);
 
   const refresh = useCallback(async()=>{
-    if(!user || !session?.access_token || authError) return;
+    if(!userId || !ready || !session?.access_token || authError) return;
+    const sequence = ++refreshSequence.current;
     setChecking(true);
+    setCheckError(false);
     try {
       const [cars,shop,parts,posts] = await Promise.all([
-        supabase.from('vehicles').select('id',{head:true,count:'exact'}).eq('owner_id',user.id),
-        supabase.from('part_sellers').select('status').eq('seller_id',user.id).maybeSingle(),
-        supabase.from('part_listings').select('id',{head:true,count:'exact'}).eq('seller_id',user.id).eq('status','active'),
-        supabase.from('posts').select('id',{head:true,count:'exact'}).eq('author_id',user.id),
+        supabase.from('vehicles').select('id',{head:true,count:'exact'}).eq('owner_id',userId),
+        supabase.from('part_sellers').select('status').eq('seller_id',userId).maybeSingle(),
+        supabase.from('part_listings').select('id',{head:true,count:'exact'}).eq('seller_id',userId).eq('status','active'),
+        supabase.from('posts').select('id',{head:true,count:'exact'}).eq('author_id',userId),
       ]);
+      if(sequence!==refreshSequence.current)return;
+      if(cars.error || shop.error || parts.error || posts.error) setCheckError(true);
       const visited = (path:string)=>{
-        try {return localStorage.getItem('vrooq-guide-visit-'+user.id+'-'+path)==='yes';}catch{return false;}
+        try {return localStorage.getItem('vrooq-guide-visit-'+userId+'-'+path)==='yes';}catch{return false;}
       };
       setProgress({
         vehicle:!cars.error && (cars.count||0)>0,
@@ -89,19 +100,21 @@ export function ActivationGuide() {
         orders:visited('orders'),
         communities:visited('communities'),
       });
-    } finally {setChecking(false);}
-  },[user,session?.access_token,authError]);
+    } catch {
+      if(sequence===refreshSequence.current)setCheckError(true);
+    } finally {if(sequence===refreshSequence.current)setChecking(false);}
+  },[userId,ready,session?.access_token,authError]);
 
   useEffect(()=>{
-    if(!user || !ready) return;
+    if(!userId || !ready) return;
     const visit = (pathname.startsWith('/marketplace/parts/requests')||pathname.startsWith('/marketplace/parts/inbox'))?'orders':
       pathname==='/marketplace/parts'?'catalog':
       pathname.startsWith('/communities')?'communities':null;
     if(visit){
-      try {localStorage.setItem('vrooq-guide-visit-'+user.id+'-'+visit,'yes');}catch{}
+      try {localStorage.setItem('vrooq-guide-visit-'+userId+'-'+visit,'yes');}catch{}
     }
     void refresh();
-  },[pathname,user,ready,refresh]);
+  },[pathname,userId,ready,refresh]);
 
   function persist(nextGoal:Goal|null,nextStep:number,dismissed:boolean){
     if(!key)return;
@@ -150,8 +163,9 @@ export function ActivationGuide() {
               <p className="mt-3 text-xs leading-6 text-zinc-300">{current.why}</p>
               <div aria-live="polite" className={'mt-2 flex items-center gap-2 text-xs '+(progress[current.check]?'text-emerald-300':'text-orange-300')}>
                 {progress[current.check]?<Check className="h-4 w-4"/>:<CircleHelp className="h-4 w-4"/>}
-                {progress[current.check]?'Action réellement effectuée':'À faire dans VROOQ'}
+                {checking?'Vérification…':checkError && !progress[current.check]?'Vérification indisponible':progress[current.check]?'Action réellement effectuée':'À faire dans VROOQ'}
               </div>
+              {checkError && <p role="status" className="mt-2 text-xs text-amber-300">Certaines étapes n’ont pas pu être vérifiées. Réessaie avec « Vérifier ».</p>}
               <button type="button" onClick={()=>router.push(current.href)} className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-orange-500 px-4 py-3 text-sm font-black text-black">{current.button}<ArrowRight className="h-4 w-4"/></button>
               <div className="mt-3 flex items-center justify-between">
                 <button type="button" onClick={back} className="flex items-center gap-1 text-xs text-zinc-400 hover:text-white"><ChevronLeft className="h-4 w-4"/>Retour</button>
