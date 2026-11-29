@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 18
     env:
-      PLAYWRIGHT_HOME: ${{ runner.temp }}/vrooq-qa
+      PLAYWRIGHT_HOME: ${{ github.workspace }}/.qa-tools
       VROOQ_QA_URL: https://6b0cae17a97f82d5f8b8bfdc--crankd.netlify.app
     steps:
       - uses: actions/checkout@v4

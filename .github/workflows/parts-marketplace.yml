@@ -77,27 +77,3 @@ jobs:
           name: release-security-candidate
           path: web/release-security/
           retention-days: 3
-  release-browser-smoke:
-    if: github.event_name == 'pull_request' && github.event.pull_request.number == 150
-    runs-on: ubuntu-latest
-    timeout-minutes: 18
-    permissions:
-      contents: read
-    env:
-      PLAYWRIGHT_HOME: ${{ runner.temp }}/vrooq-qa
-      VROOQ_QA_URL: https://6b0cae17a97f82d5f8b8bfdc--crankd.netlify.app
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - run: |
-          npm install --prefix "$PLAYWRIGHT_HOME" --no-audit --no-fund playwright@1.56.1
-          "$PLAYWRIGHT_HOME/node_modules/.bin/playwright" install --with-deps chromium
-      - run: node web/tests/platform-browser-audit.mjs
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: release-browser-smoke
-          path: platform-qa/
-          retention-days: 3
