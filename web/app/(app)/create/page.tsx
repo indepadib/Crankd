@@ -86,6 +86,8 @@ function CreateFormContent() {
     const [customVideoUrl, setCustomVideoUrl] = useState('');
     const [videoPreview, setVideoPreview] = useState('');
     const postLock = useRef(false);
+    const pendingPost = useRef<{ id: string; author_id: string; title: string; body: string; image_url: string; content_type: 'media' | 'video'; tags: string[]; community_id: string | null } | null>(null);
+    const [publicationPending, setPublicationPending] = useState(false);
     useEffect(() => {
         const preview = videoFile ? URL.createObjectURL(videoFile) : '';
         setVideoPreview(preview);
@@ -249,59 +251,86 @@ function CreateFormContent() {
         setCustomVideoUrl('');
     };
 
+    // Reuse the same ID and confirmed media URL on a retry. A lost HTTP response
+    // must not cause a second database row or re-upload an already stored file.
     const handlePublishPost = async (e: React.FormEvent) => {
         e.preventDefault();
         if (postLock.current) return;
         if (!user) { setError('Connecte-toi pour publier.'); return; }
-        if (!title.trim() || !body.trim()) { setError('Renseigne le titre et la description.'); return; }
+        if (pendingPost.current && pendingPost.current.author_id !== user.id) {
+            setError('Le compte a changé. Reviens au fil avant de publier.');
+            return;
+        }
+        if (!pendingPost.current && (!title.trim() || !body.trim())) {
+            setError('Renseigne le titre et la description.'); return;
+        }
         const isVideo = postMediaType === 'video';
         const media = isVideo ? customVideoUrl.trim() : customImageUrl.trim();
-        if (!(isVideo && videoFile) && !media) {
+        if (!pendingPost.current && !(isVideo && videoFile) && !media) {
             setError('Ajoute ta photo ou ta vidéo avant de publier.');
             return;
         }
         postLock.current = true;
         setLoading(true);
         setError(null);
-        let insertAttempted = false;
+        const wasPending = !!pendingPost.current;
         try {
-            let persistedImage = media;
-            if (isVideo && videoFile) {
-                const ext = videoFile.type === 'video/webm' ? 'webm' : videoFile.type === 'video/quicktime' ? 'mov' : 'mp4';
-                const path = user.id + '/' + crypto.randomUUID() + '.' + ext;
-                const bucket = supabase.storage.from('vrooq-post-videos');
-                const { error: uploadError } = await bucket.upload(path, videoFile, { contentType: videoFile.type, upsert: false });
-                if (uploadError) throw uploadError;
-                persistedImage = bucket.getPublicUrl(path).data.publicUrl;
-            } else if (!isVideo && media.startsWith('data:image/')) {
-                const blob = await (await fetch(media)).blob();
-                const ext = blob.type === 'image/png' ? 'png' : blob.type === 'image/webp' ? 'webp' : blob.type === 'image/jpeg' ? 'jpg' : '';
-                if (!ext || !blob.size || blob.size > 5 * 1024 * 1024) throw new Error('Format photo non accepté');
-                const path = user.id + '/' + crypto.randomUUID() + '.' + ext;
-                const bucket = supabase.storage.from('vrooq-post-media');
-                const { error: uploadError } = await bucket.upload(path, blob, { contentType: blob.type, upsert: false });
-                if (uploadError) throw uploadError;
-                persistedImage = bucket.getPublicUrl(path).data.publicUrl;
-            } else {
-                const parsed = new URL(media);
-                if (parsed.protocol !== 'https:' || parsed.username || parsed.password) throw new Error('URL non autorisée');
+            if (!pendingPost.current) {
+                let persistedImage = media;
+                const postId = crypto.randomUUID();
+                if (isVideo && videoFile) {
+                    const ext = videoFile.type === 'video/webm' ? 'webm' : videoFile.type === 'video/quicktime' ? 'mov' : 'mp4';
+                    const path = user.id + '/' + postId + '.' + ext;
+                    const bucket = supabase.storage.from('vrooq-post-videos');
+                    const { error: uploadError } = await bucket.upload(path, videoFile, { contentType: videoFile.type, upsert: false });
+                    if (uploadError) throw uploadError;
+                    persistedImage = bucket.getPublicUrl(path).data.publicUrl;
+                } else if (!isVideo && media.startsWith('data:image/')) {
+                    const blob = await (await fetch(media)).blob();
+                    const ext = blob.type === 'image/png' ? 'png' : blob.type === 'image/webp' ? 'webp' : blob.type === 'image/jpeg' ? 'jpg' : '';
+                    if (!ext || !blob.size || blob.size > 5 * 1024 * 1024) throw new Error('Format photo non accepté');
+                    const path = user.id + '/' + postId + '.' + ext;
+                    const bucket = supabase.storage.from('vrooq-post-media');
+                    const { error: uploadError } = await bucket.upload(path, blob, { contentType: blob.type, upsert: false });
+                    if (uploadError) throw uploadError;
+                    persistedImage = bucket.getPublicUrl(path).data.publicUrl;
+                } else {
+                    const parsed = new URL(media);
+                    if (parsed.protocol !== 'https:' || parsed.username || parsed.password) throw new Error('URL non autorisée');
+                }
+                const cleanTags = [...new Set(tags.split(',').map(t => t.trim()).filter(Boolean))];
+                if (communityName && !cleanTags.includes(communityName)) cleanTags.push(communityName);
+                const richBody = JSON.stringify({ chassis: chassisCode, hp: dynoHp, mods: modList, cost: modCost, text: body.trim() });
+                pendingPost.current = {
+                    id: postId, author_id: user.id, title: title.trim(), body: richBody, image_url: persistedImage,
+                    content_type: isVideo ? 'video' : 'media', tags: cleanTags, community_id: communityId || null,
+                };
+                setPublicationPending(true);
             }
-            const cleanTags = [...new Set(tags.split(',').map(t => t.trim()).filter(Boolean))];
-            if (communityName && !cleanTags.includes(communityName)) cleanTags.push(communityName);
-            const richBody = JSON.stringify({ chassis: chassisCode, hp: dynoHp, mods: modList, cost: modCost, text: body.trim() });
-            insertAttempted = true;
-            const { error: insertError } = await supabase.from('posts').insert({
-                author_id: user.id, title: title.trim(), body: richBody, image_url: persistedImage,
-                content_type: isVideo ? 'video' : 'media', tags: cleanTags, community_id: communityId || null,
-            });
-            if (insertError) throw insertError;
+
+            const payload = pendingPost.current;
+            const verifyExisting = async () => {
+                const { data, error: readError } = await supabase.from('posts').select('id,author_id')
+                    .eq('id', payload.id).eq('author_id', payload.author_id).maybeSingle();
+                if (readError) throw readError;
+                return !!data;
+            };
+            if (wasPending && await verifyExisting()) {
+                router.push('/feed');
+                return;
+            }
+            const { error: insertError } = await supabase.from('posts').insert(payload);
+            if (insertError && !(await verifyExisting())) throw insertError;
             router.push('/feed');
         } catch {
-            setError(insertAttempted ? 'Publication non confirmée. Vérifie le fil avant de réessayer.' : 'Impossible d’envoyer le média. Vérifie le fichier ou le lien et réessaie.');
+            setError(pendingPost.current
+                ? 'Publication non confirmée. Utilise « Vérifier et réessayer » : le même identifiant et le média déjà envoyé seront réutilisés.'
+                : 'Impossible d’envoyer le média. Vérifie le fichier ou le lien et réessaie.');
             setLoading(false);
             postLock.current = false;
         }
     };
+
 
     const handlePublishListing = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -469,7 +498,7 @@ function CreateFormContent() {
                 {selectedForm && (
                     <button
                         onClick={resetForms}
-                        disabled={loading}
+                        disabled={loading || publicationPending}
                         className="group relative h-10 px-4 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center gap-2 hover:border-white/30 transition-all text-xs font-bold text-white uppercase font-mono"
                     >
                         ← Back
@@ -521,6 +550,7 @@ function CreateFormContent() {
                         exit={{ opacity: 0, y: -12 }}
                         className="glass-panel p-6 rounded-3xl border border-white/8 space-y-6 shadow-xl"
                     >
+                        <fieldset disabled={loading || publicationPending} className="min-w-0 space-y-6 disabled:opacity-70">
                         <div className="space-y-1.5">
                             <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest font-mono">Build Title</label>
                             <input
@@ -670,6 +700,8 @@ function CreateFormContent() {
                             )}
                         </div>
 
+                        </fieldset>
+
                         {error && <div className="p-4 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-xs font-bold font-mono">{error}</div>}
 
                         <button
@@ -677,7 +709,7 @@ function CreateFormContent() {
                             disabled={loading}
                             className="w-full py-3 bg-signal-orange text-white font-bold rounded-xl text-sm flex items-center justify-center gap-2 hover:bg-signal-orange-dim transition-all active:scale-[0.98] disabled:opacity-50"
                         >
-                            {loading ? 'Publication en cours…' : <>Publier <ArrowRight className="h-4 w-4" /></>}
+                            {loading ? 'Publication en cours…' : <>{publicationPending ? 'Vérifier et réessayer' : 'Publier'} <ArrowRight className="h-4 w-4" /></>}
                         </button>
                     </motion.form>
                 )}
@@ -1167,9 +1199,10 @@ function CreateFormContent() {
 }
 
 export default function CreatePage() {
+    const { user } = useAuth();
     return (
         <Suspense fallback={<div className="py-20 text-center text-zinc-500 font-mono uppercase tracking-widest animate-pulse">Loading creation console...</div>}>
-            <CreateFormContent />
+            <CreateFormContent key={user?.id || 'guest'} />
         </Suspense>
     );
 }
