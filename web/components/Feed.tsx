@@ -684,7 +684,7 @@ export function Feed() {
     const [view, setView] = useState<'following' | 'discover' | 'vrooqtv'>('following');
     const [layoutType, setLayoutType] = useState<'social' | 'grid'>('social');
     const [activeTag, setActiveTag] = useState<string | null>(null);
-    const { user } = useAuth();
+    const { user, loading: authLoading } = useAuth();
     const { posts, loading, error, unpublishedCount, logView } = useFeed(user?.id);
 
     // Modal states
@@ -694,7 +694,7 @@ export function Feed() {
 
     const [sharedPostStatus, setSharedPostStatus] = useState<string | null>(null);
     useEffect(() => {
-        if (loading) return;
+        if (authLoading) return;
         const postId = new URLSearchParams(window.location.search).get('post');
         if (!postId) return;
         let cancelled = false;
@@ -707,7 +707,7 @@ export function Feed() {
             try {
                 // Use the existing session-bound client; database RLS remains authoritative.
                 const { data, error } = await supabase.from('posts')
-                    .select('id,title,body,image_url,content_type,created_at,like_count,comment_count,tags,author:profiles(username,avatar_url)')
+                    .select('id,vehicle_id,title,body,image_url,content_type,created_at,like_count,comment_count,tags,author:profiles(username,avatar_url)')
                     .eq('id', postId).maybeSingle();
                 if (cancelled) return;
                 if (error || !data) {
@@ -724,7 +724,7 @@ export function Feed() {
         };
         void resolvePost();
         return () => { cancelled = true; };
-    }, [loading, user?.id]);
+    }, [authLoading, user?.id]);
 
     const filteredPosts = activeTag 
         ? posts.filter(post => 
