@@ -90,6 +90,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const [loading, setLoading] = useState(true);
     const [authError, setAuthError] = useState<string | null>(null);
     const [recovering, setRecovering] = useState(false);
+    const [logoutError, setLogoutError] = useState(false);
     const router = useRouter();
     const recoveryInFlight = useRef<Promise<void> | null>(null);
     const signOutInFlight = useRef(false);
@@ -168,6 +169,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const { data: { subscription } } = supabase.auth.onAuthStateChange((event, nextSession) => {
             if (!mounted || (signOutInFlight.current && event !== 'SIGNED_OUT')) return;
             if (event === 'SIGNED_OUT') {
+                setLogoutError(false);
                 profileSyncUser.current = null;
                 hadUserSession.current = false;
                 rejectedByServer.current = false;
@@ -227,6 +229,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const signOut = async () => {
         if (signOutInFlight.current) return;
         signOutInFlight.current = true;
+        setLogoutError(false);
         setAuthError(null);
         try {
             // Let an already started renewal finish before invalidating its session.
@@ -241,7 +244,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             router.replace('/login');
         } catch {
             // Do not simulate logout by clearing React state while a stored session may remain.
-            setAuthError('La déconnexion n’a pas été confirmée. Réessaie avant de quitter cet appareil.');
+            setLogoutError(true);
         } finally {
             signOutInFlight.current = false;
         }
@@ -250,6 +253,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return (
         <AuthContext.Provider value={{ user, session, loading, authError, recovering, retryAuth, signOut }}>
             {children}
+            {logoutError && (
+                <div className="fixed inset-x-3 top-3 z-[100] mx-auto max-w-lg rounded-2xl border border-amber-500/40 bg-zinc-950 p-4 text-sm text-white shadow-xl">
+                    <p role="alert" className="leading-relaxed">La déconnexion n’a pas été confirmée. Ta session peut encore être active sur cet appareil.</p>
+                    <div className="mt-3 flex flex-wrap gap-3">
+                        <button type="button" onClick={() => void signOut()} className="rounded-lg bg-white px-4 py-2 font-semibold text-zinc-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Réessayer</button>
+                        <button type="button" onClick={() => setLogoutError(false)} className="rounded-lg border border-white/20 px-4 py-2 text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Fermer le message</button>
+                    </div>
+                </div>
+            )}
         </AuthContext.Provider>
     );
 }
