@@ -28,11 +28,21 @@ function money(value:number,currency='MAD') {
 }
 
 export default function GaragePage() {
+  const {user,loading,recovering,authError}=useAuth();
+  if(loading||recovering)return <p role="status" className="py-20 text-center text-sm text-zinc-400">Ouverture de ton garage…</p>;
+  if(authError)return <div className="py-16 text-center"><p role="alert" className="text-white">Ta session doit être rétablie pour accéder à ton garage.</p><Link href="/login" className="mt-4 inline-block rounded-xl bg-orange-500 px-5 py-3 font-bold text-black">Se reconnecter</Link></div>;
+  return <GarageContent key={user?.id||'guest'}/>;
+}
+
+function GarageContent() {
   const {user,session,loading:authLoading,authError}=useAuth();
   const [vehicles,setVehicles]=useState<Vehicle[]>([]);
   const [selectedId,setSelectedId]=useState('');
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState('');
+  const [reload,setReload]=useState(0);
+  const [detailReload,setDetailReload]=useState(0);
+  const [detailsLoading,setDetailsLoading]=useState(true);
   const [specs,setSpecs]=useState<VehicleSpec|null>(null);
   const [editingSpecs,setEditingSpecs]=useState(false);
   const [savingSpecs,setSavingSpecs]=useState(false);
@@ -52,7 +62,10 @@ export default function GaragePage() {
   useEffect(()=>{
     if(authLoading || !session?.access_token || !user || authError) return;
     let mounted=true;
+    setLoading(true);
+    setError('');
     void (async()=>{
+      try {
       const {data,error:dbError}=await supabase.from('vehicles')
         .select('id,make,model,year,image_url')
         .eq('owner_id',user.id).order('created_at',{ascending:false});
@@ -66,23 +79,27 @@ export default function GaragePage() {
         setSelectedId(current=>cars.some(v=>v.id===current)?current:(cars[0]?.id||''));
         setError('');
       }
-      setLoading(false);
+      } catch {if(mounted){setError('Impossible de charger ton garage. Réessaie.');setVehicles([]);setSelectedId('');}}
+      finally {if(mounted)setLoading(false);}
     })();
     return()=>{mounted=false;};
-  },[user,session?.access_token,authLoading,authError]);
+  },[user?.id,session?.access_token,authLoading,authError,reload]);
 
   useEffect(()=>{
     if(!selectedId || !user || !session?.access_token || authError)return;
     let mounted=true;
+    setDetailsLoading(true);
+    setDetailsError('');
     void (async()=>{
+      try {
       const [specResult,logResult,vinResult]=await Promise.all([
         supabase.from('vehicle_specs').select('vehicle_id,fuel_type,engine_description,engine_code,trim_name,fiscal_power,first_registration_date')
-          .eq('vehicle_id',selectedId).maybeSingle(),
+          .eq('vehicle_id',selectedId).eq('owner_id',user.id).maybeSingle(),
         supabase.from('maintenance_logs')
           .select('id,vehicle_id,title,service_type,occurred_at,description,cost_amount,cost_currency,odometer_reading,odometer_unit,service_code,next_due_km')
           .eq('vehicle_id',selectedId).eq('performed_by_user_id',user.id)
           .order('occurred_at',{ascending:false}).limit(50),
-        supabase.from('vehicle_private_identifiers').select('vin').eq('vehicle_id',selectedId).maybeSingle(),
+        supabase.from('vehicle_private_identifiers').select('vin').eq('vehicle_id',selectedId).eq('owner_id',user.id).maybeSingle(),
       ]);
       if(!mounted)return;
       setSpecs((specResult.data as VehicleSpec|null)||null);
@@ -91,13 +108,15 @@ export default function GaragePage() {
       setDetailsError(specResult.error||logResult.error||vinResult.error
         ?'Les détails de cette voiture ne sont pas tous accessibles. Vérifie ta connexion.'
         :'');
+      } catch {if(mounted)setDetailsError('Impossible de charger les détails. Réessaie.');}
+      finally {if(mounted)setDetailsLoading(false);}
     })();
     return()=>{mounted=false;};
-  },[selectedId,user,session?.access_token,authError]);
+  },[selectedId,user?.id,session?.access_token,authError,detailReload]);
 
   async function saveSpecs(event:FormEvent<HTMLFormElement>){
     event.preventDefault();
-    if(!user||!selectedId||savingSpecs)return;
+    if(!user||!selectedId||savingSpecs||detailsLoading||detailsError)return;
     const form=new FormData(event.currentTarget);
     const fuel=String(form.get('fuel')||'');
     const engine=String(form.get('engine')||'').trim();
@@ -114,7 +133,7 @@ export default function GaragePage() {
   }
 
   async function removeVin(){
-    if(!user||!selectedId||removingVin)return;
+    if(!user||!selectedId||removingVin||detailsLoading)return;
     setRemovingVin(true);
     const {error:deleteError}=await supabase.from('vehicle_private_identifiers')
       .delete().eq('vehicle_id',selectedId).eq('owner_id',user.id);
@@ -125,7 +144,7 @@ export default function GaragePage() {
 
   async function addMaintenance(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if(!selectedId||!user||savingLog)return;
+    if(!selectedId||!user||savingLog||detailsLoading)return;
     const form=new FormData(event.currentTarget);
     const title = String(form.get('title')||'').trim() || selectedService.label;
     const date=String(form.get('date')||'');
@@ -153,7 +172,7 @@ export default function GaragePage() {
         service_type:type,service_code:serviceCode,title,description:description||null,cost_amount:amount,cost_currency:'MAD',
         odometer_reading:odometer,odometer_unit:odometer!==null?'km':null,next_due_km:nextDueKm,is_verified:false,
       }).select('id,vehicle_id,title,service_type,occurred_at,description,cost_amount,cost_currency,odometer_reading,odometer_unit,service_code,next_due_km').single();
-      if(dbError||!data)throw new Error('L’entretien n’a pas pu être enregistré. Aucune information n’a été ajoutée.');
+      if(dbError||!data)throw new Error('Enregistrement non confirmé. Vérifie l’historique avant de réessayer.');
       setLogs(previous=>[data as Maintenance,...previous].sort((a,b)=>b.occurred_at.localeCompare(a.occurred_at)));
       setShowLogForm(false);
       setShowOptionalFields(false);
@@ -176,10 +195,10 @@ export default function GaragePage() {
         </div>
         <Link href="/garage/add" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-orange-500 px-5 py-3 text-sm font-black text-black hover:bg-orange-400"><Plus className="h-4 w-4"/> Ajouter une voiture</Link>
       </header>
-      {error&&<div role="alert" className="rounded-2xl border border-amber-500/20 bg-amber-500/10 p-5 text-sm text-amber-100">{error}</div>}
+      {error&&<div role="alert" className="rounded-2xl border border-amber-500/20 bg-amber-500/10 p-5 text-sm text-amber-100"><p>{error}</p><button type="button" onClick={()=>setReload(n=>n+1)} disabled={loading} className="mt-3 min-h-11 rounded-xl border border-amber-400/40 px-4 font-bold">Réessayer</button></div>}
       {loading?(
         <div role="status" className="rounded-3xl border border-white/10 p-10 text-center text-sm text-zinc-400">Chargement des voitures enregistrées…</div>
-      ):vehicles.length===0?(
+      ):error?null:vehicles.length===0?(
         <section className="rounded-3xl border border-dashed border-orange-500/25 bg-white/[0.03] p-9 text-center">
           <CarFront className="mx-auto h-12 w-12 text-orange-400"/>
           <h2 className="mt-4 text-xl font-black text-white">Ta première voiture commence ici</h2>
@@ -190,7 +209,7 @@ export default function GaragePage() {
         <>
           <section aria-label="Sélectionner sa voiture" className="flex gap-3 overflow-x-auto pb-1">
             {vehicles.map(car=>(
-              <button key={car.id} type="button" onClick={()=>{setSelectedId(car.id);setSpecs(null);setSavedVin(null);setLogs([]);setLogSuccess(false);setShowLogForm(false);setEditingSpecs(false);setSpecsError('');}} aria-pressed={selectedId===car.id}
+              <button key={car.id} type="button" disabled={savingSpecs||savingLog||removingVin} onClick={()=>{if(car.id===selectedId)return;setDetailsLoading(true);setDetailsError('');setSelectedId(car.id);setSpecs(null);setSavedVin(null);setLogs([]);setLogSuccess(false);setShowLogForm(false);setEditingSpecs(false);setSpecsError('');setLogError('');}} aria-pressed={selectedId===car.id}
                 className={'flex min-w-[210px] shrink-0 items-center gap-3 rounded-2xl border p-4 text-left '+(selectedId===car.id?'border-orange-500/50 bg-orange-500/10':'border-white/10 bg-[#1c1d20] hover:border-white/25')}>
                 <span className="relative flex h-16 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-orange-500/10 text-orange-400">{car.image_url ? <Image src={car.image_url} alt={`Photo de ${car.make} ${car.model}`} fill sizes="80px" unoptimized className="object-cover" /> : <CarFront className="h-6 w-6"/>}</span>
                 <span><strong className="block text-sm text-white">{car.make} {car.model}</strong><span className="block text-xs text-zinc-400">{car.year}</span></span>
@@ -204,7 +223,8 @@ export default function GaragePage() {
                   <div className="flex items-center gap-4">{selected.image_url && <span className="relative block h-24 w-32 shrink-0 overflow-hidden rounded-2xl bg-white/5"><Image src={selected.image_url} alt={`Photo de ${selected.make} ${selected.model}`} fill sizes="128px" unoptimized className="object-cover" /></span>}<div><p className="text-xs font-bold uppercase tracking-widest text-orange-400">Mon véhicule</p><h2 className="mt-2 text-2xl font-black text-white">{selected.make} {selected.model}</h2><p className="mt-1 text-sm text-zinc-400">Année {selected.year} · Informations déclarées</p></div></div>
                   <Link href="/marketplace/parts" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-orange-500 px-4 py-3 text-sm font-black text-black"><Search className="h-4 w-4"/> Chercher des pièces</Link>
                 </div>
-                {detailsError&&<p role="alert" className="mt-4 rounded-xl bg-amber-500/10 p-3 text-xs text-amber-200">{detailsError}</p>}
+                {detailsLoading&&<p role="status" className="mt-4 text-sm text-zinc-400">Chargement des informations du véhicule…</p>}
+                {detailsError&&<div role="alert" className="mt-4 rounded-xl bg-amber-500/10 p-3 text-xs text-amber-200"><p>{detailsError}</p><button type="button" disabled={detailsLoading||savingSpecs||savingLog||removingVin} onClick={()=>setDetailReload(n=>n+1)} className="mt-2 min-h-11 underline">Réessayer</button></div>}
                 <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {[
                     ['Carburant',specs?.fuel_type?fuelLabels[specs.fuel_type]||specs.fuel_type:'Non renseigné'],
