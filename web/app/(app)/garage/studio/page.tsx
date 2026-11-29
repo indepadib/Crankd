@@ -1,0 +1,84 @@
+'use client';
+import {useEffect,useMemo,useState} from 'react';
+import Link from 'next/link';
+import {ArrowLeft,RotateCcw,Save,Share2,Check} from 'lucide-react';
+import {useAuth} from '@/context/AuthProvider';
+import {Build,PAINTS,WHEELS,STOCK,normalizeBuild,meshFor,projectMesh} from '@/lib/studio-mesh';
+
+const PRESETS:{label:string;build:Build}[]=[
+ {label:'OEM+',build:{...STOCK,paint:'graphite',wheel:'classic'}},
+ {label:'Sport',build:{...STOCK,paint:'red',wheel:'sport',roof:true,spoiler:true,tint:true}},
+ {label:'Clean',build:{...STOCK,paint:'white',wheel:'sport',roof:true,tint:true}},
+ {label:'Heritage',build:{...STOCK,paint:'green',wheel:'mesh'}}
+];
+type Saved={id:string;build:Build};
+export default function StudioPage(){
+ const {user,loading,recovering}=useAuth();
+ if(loading||recovering)return <p role="status" className="py-16 text-center text-zinc-400">Chargement du Studio…</p>;
+ return <Studio key={user?.id||'guest'} account={user?.id||'guest'}/>;
+}
+function Studio({account}:{account:string}){
+ const [build,setBuild]=useState<Build>(STOCK);
+ const [saved,setSaved]=useState<Saved[]>([]);
+ const [ready,setReady]=useState(false);
+ const [angle,setAngle]=useState(32);
+ const [zoom,setZoom]=useState(1);
+ const [before,setBefore]=useState(false);
+ const [notice,setNotice]=useState('');
+ const [shareLink,setShareLink]=useState('');
+ const key='vrooq-studio-v1:'+account;
+ useEffect(()=>{
+  try{
+   const stored=JSON.parse(localStorage.getItem(key)||'[]');
+   if(Array.isArray(stored))setSaved(stored.slice(0,12).flatMap((item:unknown)=>{
+    if(!item||typeof item!=='object')return [];
+    const row=item as Partial<Saved>,b=normalizeBuild(row.build);
+    return typeof row.id==='string'&&b?[{id:row.id,build:b}]:[];
+   }));
+  }catch{setNotice('Les créations locales ne sont pas accessibles.');}
+  try{
+   const hash=new URLSearchParams(window.location.hash.slice(1));
+   const code=hash.get('build');
+   if(code&&code.length<=500){const b=normalizeBuild(JSON.parse(code));if(b)setBuild(b);else setNotice('Ce lien de création est invalide.');}
+  }catch{setNotice('Ce lien de création est invalide.');}
+  setReady(true);
+ },[key]);
+ const faces=useMemo(()=>meshFor(before?STOCK:build),[before,build]);
+ const projected=useMemo(()=>projectMesh(faces,angle,zoom),[faces,angle,zoom]);
+ function update(p:Partial<Build>){setBuild(b=>({...b,...p}));setBefore(false);setShareLink('');setNotice('');}
+ function apply(b:Build){setBuild(b);setBefore(false);setShareLink('');setNotice('');}
+ function persist(next:Saved[]){try{localStorage.setItem(key,JSON.stringify(next));setSaved(next);return true;}catch{setNotice('Impossible de sauvegarder sur cet appareil.');return false;}}
+ function save(){if(!ready)return;if(saved.length>=12){setNotice('12 créations maximum. Supprime une création pour en ajouter une.');return;}if(persist([{id:crypto.randomUUID(),build:{...build}},...saved]))setNotice('Création enregistrée sur cet appareil.');}
+ async function share(){
+  const link=window.location.origin+'/garage/studio#'+new URLSearchParams({build:JSON.stringify(build)}).toString();
+  setShareLink(link);
+  try{if(navigator.share){await navigator.share({title:'Ma création VROOQ Studio',url:link});setNotice('');return;}if(navigator.clipboard){await navigator.clipboard.writeText(link);setNotice('Lien copié.');}}catch{setNotice('Tu peux copier le lien ci-dessous.');}
+ }
+ const name=PAINTS.find(p=>p.id===build.paint)?.label;
+ return <main className="mx-auto max-w-6xl space-y-5 pb-20">
+  <Link href="/garage" className="inline-flex min-h-11 items-center gap-2 text-sm text-zinc-400 hover:text-white"><ArrowLeft className="h-4 w-4"/> Mon garage</Link>
+  <header><p className="text-xs font-bold uppercase tracking-[.22em] text-orange-400">VROOQ · STUDIO / CONCEPT LAB</p><h1 className="mt-2 text-3xl font-black tracking-tight text-white sm:text-5xl">Ton style. Ta création.</h1><p className="mt-3 max-w-2xl text-sm leading-6 text-zinc-400">Imagine un nouveau look sur une maquette 3D générique. Tourne autour du véhicule, compare les styles et conserve tes créations avant de passer aux pièces réelles.</p></header>
+  <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+   <section className="min-w-0 overflow-hidden rounded-3xl border border-white/10 bg-[#14161b]">
+    <div className="flex flex-wrap justify-between gap-2 p-4"><span className="text-xs font-bold uppercase tracking-wider text-zinc-400">Maquette générique · Hatchback</span><button type="button" aria-pressed={before} onClick={()=>setBefore(v=>!v)} className="min-h-11 rounded-xl border border-white/15 px-4 text-sm font-bold text-white">{before?'Voir ma création':'Comparer au modèle initial'}</button></div>
+    <svg viewBox="0 0 600 350" role="img" aria-label={'Maquette 3D '+(before?'initiale':name||'personnalisée')+' avec rotation réglable'} className="block w-full">
+      <defs><radialGradient id="studio-bg"><stop stopColor="#373b46"/><stop offset="1" stopColor="#14161b"/></radialGradient></defs><rect width="600" height="350" fill="url(#studio-bg)"/><ellipse cx="300" cy="257" rx="210" ry="32" fill="#090a0d" opacity=".65"/>
+      {projected.map(p=><polygon key={p.i} points={p.points} fill={p.fill} stroke={p.fill} strokeWidth=".45" strokeLinejoin="round"/>)}
+    </svg>
+    <div className="grid gap-4 border-t border-white/10 p-4 sm:grid-cols-2"><label className="text-xs font-semibold text-zinc-300">Rotation · {angle}°<input className="mt-2 block w-full accent-orange-500" type="range" min={-180} max={180} step={2} value={angle} onChange={e=>setAngle(Number(e.target.value))}/></label><label className="text-xs font-semibold text-zinc-300">Zoom · {Math.round(zoom*100)} %<input className="mt-2 block w-full accent-orange-500" type="range" min={.75} max={1.2} step={.05} value={zoom} onChange={e=>setZoom(Number(e.target.value))}/></label></div>
+    <div className="flex flex-wrap gap-2 px-4 pb-4">{[{label:'Avant',a:-90},{label:'Profil',a:0},{label:'Arrière',a:90},{label:'3/4',a:32}].map(v=><button type="button" key={v.label} aria-pressed={angle===v.a} onClick={()=>setAngle(v.a)} className="min-h-11 rounded-lg border border-white/10 px-3 text-xs font-semibold text-white">{v.label}</button>)}</div>
+   </section>
+   <section className="space-y-5 rounded-3xl border border-white/10 bg-[#1b1d21] p-5">
+    <div><h2 className="text-lg font-black text-white">Packs de style</h2><div className="mt-3 grid grid-cols-2 gap-2">{PRESETS.map(p=><button key={p.label} type="button" onClick={()=>apply(p.build)} className="min-h-11 rounded-xl border border-white/15 px-3 text-sm font-semibold text-white hover:border-orange-400">{p.label}</button>)}</div></div>
+    <div><h2 className="text-lg font-black text-white">Peinture · {name}</h2><div className="mt-3 flex flex-wrap gap-2">{PAINTS.map(p=><button key={p.id} type="button" aria-label={p.label} aria-pressed={p.id===build.paint} title={p.label} onClick={()=>update({paint:p.id})} className={'flex h-12 w-12 items-center justify-center rounded-xl border-2 '+(p.id===build.paint?'border-orange-400':'border-white/10')} style={{backgroundColor:p.color}}>{p.id===build.paint&&<Check className="h-5 w-5 text-white drop-shadow-md"/>}</button>)}</div></div>
+    <div><h2 className="text-lg font-black text-white">Jantes</h2><div className="mt-3 grid gap-2">{WHEELS.map(w=><button key={w.id} type="button" aria-pressed={w.id===build.wheel} onClick={()=>update({wheel:w.id})} className={'min-h-11 rounded-xl border px-4 text-left text-sm font-semibold '+(w.id===build.wheel?'border-orange-400 bg-orange-500/10 text-orange-200':'border-white/10 text-zinc-300')}>{w.label}</button>)}</div></div>
+    <div><h2 className="text-lg font-black text-white">Extérieur</h2><div className="mt-3 space-y-3">{([{key:'roof',label:'Toit noir'},{key:'spoiler',label:'Aileron concept'},{key:'tint',label:'Vitres teintées'}] as const).map(t=><label key={t.key} className="flex min-h-11 items-center justify-between gap-3 rounded-xl border border-white/10 p-3 text-sm text-white">{t.label}<input type="checkbox" checked={build[t.key]} onChange={e=>update({[t.key]:e.target.checked})} className="h-5 w-5 accent-orange-500"/></label>)}</div></div>
+    <div className="grid grid-cols-2 gap-2"><button type="button" onClick={save} disabled={!ready} className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-orange-500 px-3 text-sm font-bold text-black disabled:opacity-50"><Save className="h-4 w-4"/> Enregistrer</button><button type="button" onClick={()=>void share()} className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-white/20 text-sm font-bold text-white"><Share2 className="h-4 w-4"/> Partager</button></div>
+    <button type="button" onClick={()=>apply(STOCK)} className="flex min-h-11 items-center gap-2 text-sm text-zinc-300"><RotateCcw className="h-4 w-4"/> Réinitialiser</button>
+    {notice&&<p role="status" className="text-xs text-orange-200">{notice}</p>}{shareLink&&<label className="block text-xs text-zinc-400">Lien partageable (aucune donnée du garage)<input readOnly value={shareLink} onFocus={e=>e.target.select()} className="mt-2 w-full rounded-lg border border-white/15 bg-black/30 p-2 text-xs text-white"/></label>}
+   </section>
+  </div>
+  <section className="space-y-3 rounded-3xl border border-white/10 bg-[#1b1d21] p-5"><h2 className="text-xl font-black text-white">Mes créations</h2><p className="text-xs text-zinc-400">Enregistrées sur cet appareil, dans l'espace local de ce compte. Pas de synchronisation cloud.</p>{saved.length?<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{saved.map(row=><div key={row.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 p-3"><div className="flex items-center gap-2"><span className="h-8 w-8 rounded-lg" style={{backgroundColor:PAINTS.find(p=>p.id===row.build.paint)?.color}}/><span className="text-sm text-white">{PAINTS.find(p=>p.id===row.build.paint)?.label} · {WHEELS.find(w=>w.id===row.build.wheel)?.label}</span></div><div className="flex gap-2"><button type="button" onClick={()=>apply(row.build)} className="min-h-11 text-xs font-bold text-orange-300">Ouvrir</button><button type="button" onClick={()=>persist(saved.filter(s=>s.id!==row.id))} className="min-h-11 text-xs text-zinc-400">Supprimer</button></div></div>)}</div>:<p className="text-sm text-zinc-400">Aucune création sauvegardée.</p>}</section>
+  <section className="rounded-2xl border border-white/10 p-5"><h2 className="font-bold text-white">Du concept à la réalité</h2><p className="mt-2 text-sm text-zinc-400">Les formes et jantes illustrent un style, pas une référence commerciale. Vérifie dimensions, entraxe, déport, dégagement et conformité avant toute modification. Aucun prix ni compatibilité ne sont estimés.</p><Link href="/marketplace/parts?category=roues" className="mt-4 inline-flex min-h-11 items-center rounded-xl border border-orange-500/30 px-4 text-sm font-bold text-orange-300">Explorer les roues et pneus en vente</Link></section>
+ </main>;
+}
