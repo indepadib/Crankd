@@ -4,7 +4,7 @@ import type {Face} from '@/lib/studio-mesh';
 import {triangulateStudioFaces} from '@/lib/studio-triangulate';
 
 type Poly={i:number;points:string;fill:string};
-type Props={geometry:Face[];polygons:Poly[];angle:number;elevation:number;zoom:number;gpuEnabled:boolean};
+type Props={geometry:Face[];polygons:Poly[];angle:number;elevation:number;zoom:number;gpuEnabled:boolean;fallbackNote?:string};
 type Camera={angle:number;elevation:number;zoom:number};
 type Engine={draw:(camera:Camera)=>void;upload:(geometry:Face[])=>void;dispose:()=>void};
 
@@ -89,7 +89,7 @@ function makeEngine(canvas:HTMLCanvasElement):Engine{
  }catch(error){cleanup();throw error;}
 }
 
-export function StudioViewport({geometry,polygons,angle,elevation,zoom,gpuEnabled}:Props){
+export function StudioViewport({geometry,polygons,angle,elevation,zoom,gpuEnabled,fallbackNote}:Props){
  const ref=useRef<HTMLCanvasElement>(null);
  const engine=useRef<Engine|null>(null);
  const current=useRef({geometry,angle,elevation,zoom});
@@ -119,6 +119,7 @@ export function StudioViewport({geometry,polygons,angle,elevation,zoom,gpuEnable
      <ellipse cx="300" cy="257" rx="210" ry="32" fill="#090a0d" opacity=".65"/>
      {!showGpu&&polygons.map(poly=><polygon key={poly.i} points={poly.points} fill={poly.fill} stroke={poly.fill} strokeWidth=".4" strokeLinejoin="round"/>)}
    </svg>
+   {!showGpu&&fallbackNote&&<p role="status" className="absolute inset-0 flex items-center justify-center p-5 text-center text-xs text-zinc-300">{fallbackNote}</p>}
    {gpuEnabled&&!failed&&<canvas ref={ref} aria-hidden="true" className={'absolute inset-0 h-full w-full '+(showGpu?'opacity-100':'opacity-0')}/>}
    <span className="pointer-events-none absolute bottom-2 right-2 rounded bg-black/50 px-2 py-1 text-[10px] text-zinc-300">{showGpu?'GPU · WebGL':failed?'Mode léger · GPU indisponible':'Mode léger · SVG'}</span>
  </div>;
