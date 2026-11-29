@@ -1,5 +1,6 @@
 import {mkdir,writeFile,readFile,rm} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
+import {embeddedStudioBuffers} from '../lib/studio-embedded-buffers.mjs';
 const source='https://raw.githubusercontent.com/lukaizj/car-mod-saas/2a4cbf3b06769d7dff84bfdd3d1f445ef672be1a/public/models/bmw-m4.web.glb';
 const hash='1a072ff0aee180b1c13d60c0ae47c93e7c151240c532b60101449a651531b3e1';
 const size=3886832;
@@ -21,7 +22,7 @@ if(!bytes||!valid(bytes)){
 const length=bytes.readUInt32LE(12);
 if(bytes.readUInt32LE(16)!==0x4e4f534a||20+length>bytes.length)throw Error('Invalid GLB JSON chunk');
 const model=JSON.parse(bytes.subarray(20,20+length).toString('utf8'));
-if(model.buffers?.length!==1||model.buffers.some(b=>b.uri!==undefined)||model.images?.some(i=>i.uri!==undefined))throw Error('Unsupported buffer/image structure: '+JSON.stringify({buffers:(model.buffers??[]).map(b=>({hasUri:b.uri!==undefined,byteLength:b.byteLength,extensions:Object.keys(b.extensions??{})})),images:(model.images??[]).map(i=>({hasUri:i.uri!==undefined,hasBufferView:i.bufferView!==undefined,mimeType:i.mimeType})),extensions:model.extensionsUsed??[]}));
+if(!embeddedStudioBuffers(model))throw Error('Unsupported buffer/image structure: '+JSON.stringify({buffers:(model.buffers??[]).map(b=>({hasUri:b.uri!==undefined,byteLength:b.byteLength,extensions:Object.keys(b.extensions??{})})),images:(model.images??[]).map(i=>({hasUri:i.uri!==undefined,hasBufferView:i.bufferView!==undefined,mimeType:i.mimeType})),extensions:model.extensionsUsed??[]}));
 console.log('BMW M4 actual GLB imported and SHA-256 verified',bytes.length,'bytes; materials:',JSON.stringify((model.materials??[]).map(m=>m.name)));console.log('Extensions:',JSON.stringify(model.extensionsUsed??[]));
 
 await writeFile(manifest,JSON.stringify({available:true,bytes:bytes.length,sha256:hash,materials:(model.materials??[]).map(m=>m.name??''),nodes:(model.nodes??[]).map(n=>n.name??''),extensions:model.extensionsUsed??[]},null,2));

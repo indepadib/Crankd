@@ -3,6 +3,7 @@ import {useEffect,useRef,useState} from 'react';
 import {Box3,Vector3,Scene,Color,PerspectiveCamera,WebGLRenderer,PMREMGenerator,ACESFilmicToneMapping,SRGBColorSpace,AmbientLight,DirectionalLight,PlaneGeometry,Mesh,MeshStandardMaterial} from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
+import {embeddedStudioBuffers} from '@/lib/studio-embedded-buffers.mjs';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 
@@ -17,7 +18,7 @@ function validate(bytes){
  if(bytes.byteLength<28||bytes.byteLength>LIMIT||d.getUint32(0,true)!==0x46546c67||d.getUint32(4,true)!==2||d.getUint32(8,true)!==bytes.byteLength)throw Error('Fichier GLB invalide');
  const length=d.getUint32(12,true);if(!length||length%4||length>2*1024*1024||20+length+8>bytes.byteLength||d.getUint32(16,true)!==0x4e4f534a)throw Error('Structure GLB invalide');
  const doc=JSON.parse(new TextDecoder().decode(new Uint8Array(bytes,20,length)));
- if(doc.asset?.version!=='2.0'||doc.buffers?.length!==1||doc.buffers.some(b=>b.uri!==undefined)||doc.images?.some(i=>i.uri!==undefined)||doc.extensionsUsed?.some(e=>!ALLOWED.has(e))||doc.extensionsRequired?.some(e=>!ALLOWED.has(e)))throw Error('Actif non autonome ou extension non prise en charge');
+ if(doc.asset?.version!=='2.0'||!embeddedStudioBuffers(doc)||doc.extensionsUsed?.some(e=>!ALLOWED.has(e))||doc.extensionsRequired?.some(e=>!ALLOWED.has(e)))throw Error('Actif non autonome ou extension non prise en charge');
  if((doc.nodes?.length??0)>600||(doc.meshes?.length??0)>250||(doc.images?.length??0)>40||doc.accessors?.some(a=>!Number.isSafeInteger(a.count)||a.count<0||a.count>600000))throw Error('Actif trop complexe pour cette prévisualisation');
  return doc;
 }
