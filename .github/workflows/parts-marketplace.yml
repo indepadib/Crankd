@@ -33,3 +33,71 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
           NEXT_PUBLIC_SUPABASE_ANON_KEY: placeholder-key
+
+  release-security-candidate:
+    if: github.event_name == 'pull_request' && github.event.pull_request.number == 150
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Capture current dependency audit
+        run: |
+          mkdir -p release-security
+          npm audit --json > release-security/baseline-all.json || true
+          npm audit --omit=dev --json > release-security/baseline-runtime.json || true
+          node -e "for(const f of ['baseline-all','baseline-runtime']) {const x=require('./release-security/'+f+'.json');if(!x.metadata?.vulnerabilities) throw Error('Audit unavailable: '+f);console.log(f,x.metadata.vulnerabilities)}"
+      - name: Test patched framework candidate without changing the repository
+        run: |
+          npm install --save-exact --no-audit --no-fund next@16.4.6 react@19.2.9 react-dom@19.2.9
+          npm install --save-dev --save-exact --no-audit --no-fund eslint-config-next@16.4.6
+          cp package.json package-lock.json release-security/
+          npm audit --json > release-security/candidate-all.json || true
+          npm audit --omit=dev --json > release-security/candidate-runtime.json || true
+          node -e "for(const f of ['candidate-all','candidate-runtime']) {const x=require('./release-security/'+f+'.json');if(!x.metadata?.vulnerabilities) throw Error('Audit unavailable: '+f);console.log(f,x.metadata.vulnerabilities)}"
+      - name: Typecheck and build candidate
+        run: |
+          npx tsc --noEmit
+          npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: placeholder-key
+      - name: Require no high or critical runtime advisories
+        run: npm audit --omit=dev --audit-level=high
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-security-candidate
+          path: web/release-security/
+          retention-days: 3
+  release-browser-smoke:
+    if: github.event_name == 'pull_request' && github.event.pull_request.number == 150
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    permissions:
+      contents: read
+    env:
+      PLAYWRIGHT_HOME: ${{ runner.temp }}/vrooq-qa
+      VROOQ_QA_URL: https://6b0cae17a97f82d5f8b8bfdc--crankd.netlify.app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          npm install --prefix "$PLAYWRIGHT_HOME" --no-audit --no-fund playwright@1.56.1
+          "$PLAYWRIGHT_HOME/node_modules/.bin/playwright" install --with-deps chromium
+      - run: node web/tests/platform-browser-audit.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-browser-smoke
+          path: platform-qa/
+          retention-days: 3
