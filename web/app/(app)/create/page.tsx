@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, Suspense } from 'react';
+import React, { useState, useEffect, useRef, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '@/context/AuthProvider';
@@ -61,29 +61,6 @@ const PRESET_IMAGES = [
     'https://images.unsplash.com/photo-1583121274602-3e2820c69888?w=800&q=80'
 ];
 
-const PRESET_VIDEOS = [
-    {
-        name: 'Supra Drift',
-        url: 'https://assets.mixkit.co/videos/preview/mixkit-sports-car-drifting-in-a-parking-lot-40439-large.mp4',
-        cover: 'https://images.unsplash.com/photo-1555215695-3004980ad54e?w=200&q=80'
-    },
-    {
-        name: 'Singer Porsche',
-        url: 'https://assets.mixkit.co/videos/preview/mixkit-porsche-car-driving-on-a-curved-road-41482-large.mp4',
-        cover: 'https://images.unsplash.com/photo-1503376780353-7e6692767b70?w=200&q=80'
-    },
-    {
-        name: 'Engine Tuning',
-        url: 'https://assets.mixkit.co/videos/preview/mixkit-mechanic-hands-repairing-a-car-engine-40488-large.mp4',
-        cover: 'https://images.unsplash.com/photo-1617814076367-b759c7d7e738?w=200&q=80'
-    },
-    {
-        name: 'Garage GT-R',
-        url: 'https://assets.mixkit.co/videos/preview/mixkit-luxurious-car-parked-in-a-garage-41486-large.mp4',
-        cover: 'https://images.unsplash.com/photo-1583121274602-3e2820c69888?w=200&q=80'
-    }
-];
-
 function CreateFormContent() {
     const router = useRouter();
     const searchParams = useSearchParams();
@@ -105,9 +82,57 @@ function CreateFormContent() {
 
     // Video states
     const [postMediaType, setPostMediaType] = useState<'photo' | 'video'>('photo');
-    const [videoUrl, setVideoUrl] = useState('');
+    const [videoFile, setVideoFile] = useState<File | null>(null);
     const [customVideoUrl, setCustomVideoUrl] = useState('');
-    const [videoUploading, setVideoUploading] = useState(false);
+    const [videoPreview, setVideoPreview] = useState('');
+    const postLock = useRef(false);
+    const pendingPost = useRef<{ id: string; author_id: string; title: string; body: string; image_url: string; content_type: 'media' | 'video'; tags: string[]; community_id: string | null } | null>(null);
+    const [publicationPending, setPublicationPending] = useState(false);
+    const [recoveryId, setRecoveryId] = useState<string | null>(null);
+    const [recoveryMissing, setRecoveryMissing] = useState(false);
+    const receiptKey = user ? 'vrooq-publication-receipt-v1-' + user.id : '';
+    useEffect(() => {
+        if (!receiptKey) return;
+        try {
+            const id = localStorage.getItem(receiptKey);
+            if (id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) setRecoveryId(id);
+        } catch { /* Storage disabled: same-form retry remains available. */ }
+    }, [receiptKey]);
+
+    function clearReceipt() {
+        try { if (receiptKey) localStorage.removeItem(receiptKey); } catch { /* Best effort. */ }
+        setRecoveryId(null);
+        setRecoveryMissing(false);
+    }
+
+    async function checkPreviousPublication() {
+        if (!user || !recoveryId || postLock.current) return;
+        postLock.current = true;
+        setLoading(true);
+        setRecoveryMissing(false);
+        setError(null);
+        try {
+            const { data, error: readError } = await supabase.from('posts').select('id')
+                .eq('id', recoveryId).eq('author_id', user.id).maybeSingle();
+            if (readError) throw readError;
+            if (data) {
+                clearReceipt();
+                router.push('/feed?post=' + encodeURIComponent(data.id));
+            } else {
+                setRecoveryMissing(true);
+            }
+        } catch {
+            setError('Impossible de vérifier la publication précédente. Réessaie quand la connexion est stable.');
+        } finally {
+            setLoading(false);
+            postLock.current = false;
+        }
+    }
+    useEffect(() => {
+        const preview = videoFile ? URL.createObjectURL(videoFile) : '';
+        setVideoPreview(preview);
+        return () => { if (preview) URL.revokeObjectURL(preview); };
+    }, [videoFile]);
 
     // Community / Tribe states
     const [communityId, setCommunityId] = useState('');
@@ -255,107 +280,101 @@ function CreateFormContent() {
 
     const handleVideoFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
-        if (!file) return;
-
-        if (!file.type.startsWith('video/')) {
-            alert('Please select a valid video file.');
+        e.target.value = '';
+        if (!file || postLock.current) return;
+        if (!['video/mp4', 'video/webm', 'video/quicktime'].includes(file.type) || file.size === 0 || file.size > 15 * 1024 * 1024) {
+            setError('Choisis une vidéo MP4, WebM ou MOV de 15 Mo maximum.');
             return;
         }
-
-        if (file.size > 15 * 1024 * 1024) {
-            alert('Video file is too large (max 15MB). Please upload a shorter clip.');
-            return;
-        }
-
-        setVideoUploading(true);
-        const reader = new FileReader();
-        reader.readAsDataURL(file);
-        reader.onload = () => {
-            if (typeof reader.result === 'string') {
-                setCustomVideoUrl(reader.result);
-                setVideoUrl('');
-            }
-            setVideoUploading(false);
-        };
-        reader.onerror = () => {
-            alert('Failed to read video file.');
-            setVideoUploading(false);
-        };
+        setError(null);
+        setVideoFile(file);
+        setCustomVideoUrl('');
     };
 
+    // Reuse the same ID and confirmed media URL on a retry. A lost HTTP response
+    // must not cause a second database row or re-upload an already stored file.
     const handlePublishPost = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!user) {
-            setError('You must be logged in to publish.');
+        if (postLock.current || recoveryId) return;
+        if (!user) { setError('Connecte-toi pour publier.'); return; }
+        if (pendingPost.current && pendingPost.current.author_id !== user.id) {
+            setError('Le compte a changé. Reviens au fil avant de publier.');
             return;
         }
-
+        if (!pendingPost.current && (!title.trim() || !body.trim())) {
+            setError('Renseigne le titre et la description.'); return;
+        }
+        const isVideo = postMediaType === 'video';
+        const media = isVideo ? customVideoUrl.trim() : customImageUrl.trim();
+        if (!pendingPost.current && !(isVideo && videoFile) && !media) {
+            setError('Ajoute ta photo ou ta vidéo avant de publier.');
+            return;
+        }
+        postLock.current = true;
         setLoading(true);
         setError(null);
+        const wasPending = !!pendingPost.current;
+        try {
+            if (!pendingPost.current) {
+                let persistedImage = media;
+                const postId = crypto.randomUUID();
+                if (isVideo && videoFile) {
+                    const ext = videoFile.type === 'video/webm' ? 'webm' : videoFile.type === 'video/quicktime' ? 'mov' : 'mp4';
+                    const path = user.id + '/' + postId + '.' + ext;
+                    const bucket = supabase.storage.from('vrooq-post-videos');
+                    const { error: uploadError } = await bucket.upload(path, videoFile, { contentType: videoFile.type, upsert: false });
+                    if (uploadError) throw uploadError;
+                    persistedImage = bucket.getPublicUrl(path).data.publicUrl;
+                } else if (!isVideo && media.startsWith('data:image/')) {
+                    const blob = await (await fetch(media)).blob();
+                    const ext = blob.type === 'image/png' ? 'png' : blob.type === 'image/webp' ? 'webp' : blob.type === 'image/jpeg' ? 'jpg' : '';
+                    if (!ext || !blob.size || blob.size > 5 * 1024 * 1024) throw new Error('Format photo non accepté');
+                    const path = user.id + '/' + postId + '.' + ext;
+                    const bucket = supabase.storage.from('vrooq-post-media');
+                    const { error: uploadError } = await bucket.upload(path, blob, { contentType: blob.type, upsert: false });
+                    if (uploadError) throw uploadError;
+                    persistedImage = bucket.getPublicUrl(path).data.publicUrl;
+                } else {
+                    const parsed = new URL(media);
+                    if (parsed.protocol !== 'https:' || parsed.username || parsed.password) throw new Error('URL non autorisée');
+                }
+                const cleanTags = [...new Set(tags.split(',').map(t => t.trim()).filter(Boolean))];
+                if (communityName && !cleanTags.includes(communityName)) cleanTags.push(communityName);
+                const richBody = JSON.stringify({ chassis: chassisCode, hp: dynoHp, mods: modList, cost: modCost, text: body.trim() });
+                pendingPost.current = {
+                    id: postId, author_id: user.id, title: title.trim(), body: richBody, image_url: persistedImage,
+                    content_type: isVideo ? 'video' : 'media', tags: cleanTags, community_id: communityId || null,
+                };
+                setPublicationPending(true);
+                // Persist only an opaque receipt, never the text, media or credentials.
+                try { if (receiptKey) localStorage.setItem(receiptKey, postId); } catch { /* Same-form retry still works. */ }
+            }
 
-        const cleanTags = tags.split(',').map(t => t.trim()).filter(Boolean);
-        if (communityName && !cleanTags.includes(communityName)) {
-            cleanTags.push(communityName);
-        }
-        
-        const finalImg = postMediaType === 'video'
-            ? (customVideoUrl.trim() || videoUrl)
-            : (customImageUrl.trim() || imageUrl);
-        const contentType = postMediaType === 'video' ? 'video' : 'media';
-        if (!finalImg) {
-            setError('Ajoute une vraie photo de la voiture ou une vidéo avant de publier. Les publications du Feed doivent être illustrées.');
-            setLoading(false);
-            return;
-        }
-
-        // Persist uploaded images in Storage instead of storing oversized data URLs in posts.
-        let persistedImage = finalImg;
-        if (postMediaType === 'photo' && finalImg.startsWith('data:image/')) {
-            try {
-                const response = await fetch(finalImg);
-                const blob = await response.blob();
-                if (blob.size > 5 * 1024 * 1024) throw new Error('Photo trop volumineuse (5 Mo maximum).');
-                const path = user.id + '/' + crypto.randomUUID() + '.jpg';
-                const { error: uploadError } = await supabase.storage.from('vrooq-post-media').upload(path, blob, { contentType: 'image/jpeg', upsert: false });
-                if (uploadError) throw uploadError;
-                persistedImage = supabase.storage.from('vrooq-post-media').getPublicUrl(path).data.publicUrl;
-            } catch (uploadCause) {
-                setError('Impossible d’envoyer la photo. Vérifie le fichier et réessaie.');
-                setLoading(false);
+            const payload = pendingPost.current;
+            const verifyExisting = async () => {
+                const { data, error: readError } = await supabase.from('posts').select('id,author_id')
+                    .eq('id', payload.id).eq('author_id', payload.author_id).maybeSingle();
+                if (readError) throw readError;
+                return !!data;
+            };
+            if (wasPending && await verifyExisting()) {
+                clearReceipt();
+                router.push('/feed?post=' + encodeURIComponent(payload.id));
                 return;
             }
-        }
-
-
-        const richBody = JSON.stringify({
-            chassis: chassisCode,
-            hp: dynoHp,
-            mods: modList,
-            cost: modCost,
-            text: body
-        });
-
-        try {
-            const { error } = await supabase.from('posts').insert({
-                author_id: user.id,
-                title,
-                body: richBody,
-                image_url: persistedImage,
-                content_type: contentType,
-                tags: cleanTags.length > 0 ? cleanTags : ['Build'],
-                community_id: communityId || null
-            });
-
-            if (error) throw error;
-        } catch (cause: unknown) {
-            console.error('[VROOQ] Publication failed', cause);
-            setError("Publication impossible pour le moment. Rien n’a été mis en ligne. Vérifie ta connexion et réessaie.");
+            const { error: insertError } = await supabase.from('posts').insert(payload);
+            if (insertError && !(await verifyExisting())) throw insertError;
+            clearReceipt();
+            router.push('/feed?post=' + encodeURIComponent(payload.id));
+        } catch {
+            setError(pendingPost.current
+                ? 'Publication non confirmée. Utilise « Vérifier et réessayer » : le même identifiant et le média déjà envoyé seront réutilisés.'
+                : 'Impossible d’envoyer le média. Vérifie le fichier ou le lien et réessaie.');
             setLoading(false);
-            return;
+            postLock.current = false;
         }
-
-        router.push('/feed');
     };
+
 
     const handlePublishListing = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -494,9 +513,8 @@ function CreateFormContent() {
         setCustomImageUrl('');
         setImageUrl('');
         setPostMediaType('photo');
-        setVideoUrl('');
+        setVideoFile(null);
         setCustomVideoUrl('');
-        setVideoUploading(false);
     };
 
     const toggleGear = (item: string) => {
@@ -509,6 +527,13 @@ function CreateFormContent() {
 
     return (
         <div className="space-y-8 max-w-3xl mx-auto pb-12">
+            {recoveryId && <section aria-label="Publication précédente" className="space-y-3 rounded-2xl border border-amber-400/30 bg-amber-400/5 p-4 text-sm text-amber-100">
+                <h2 className="font-bold text-white">Une publication reste à vérifier</h2>
+                <p>La dernière publication n’a peut-être pas été confirmée. Vérifie son état avant d’en créer une nouvelle.</p>
+                <button type="button" disabled={loading} onClick={() => void checkPreviousPublication()} className="min-h-11 rounded-xl bg-orange-500 px-4 font-bold text-black disabled:opacity-50">{loading ? 'Vérification…' : 'Vérifier ma publication'}</button>
+                {recoveryMissing && <div className="space-y-2"><p role="status">Aucune publication trouvée pour cet identifiant. Le contenu précédent n’a pas été conservé sur cet appareil.</p><button type="button" disabled={loading} onClick={() => { clearReceipt(); setError(null); }} className="min-h-11 rounded-xl border border-white/20 px-4 text-white">Commencer une nouvelle publication</button></div>}
+                {error && <p role="alert">{error}</p>}
+            </section>}
             
             {/* Header Row */}
             <div className="flex justify-between items-start">
@@ -524,6 +549,7 @@ function CreateFormContent() {
                 {selectedForm && (
                     <button
                         onClick={resetForms}
+                        disabled={loading || publicationPending}
                         className="group relative h-10 px-4 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center gap-2 hover:border-white/30 transition-all text-xs font-bold text-white uppercase font-mono"
                     >
                         ← Back
@@ -575,6 +601,7 @@ function CreateFormContent() {
                         exit={{ opacity: 0, y: -12 }}
                         className="glass-panel p-6 rounded-3xl border border-white/8 space-y-6 shadow-xl"
                     >
+                        <fieldset disabled={loading || publicationPending || !!recoveryId} className="min-w-0 space-y-6 disabled:opacity-70">
                         <div className="space-y-1.5">
                             <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest font-mono">Build Title</label>
                             <input
@@ -695,12 +722,8 @@ function CreateFormContent() {
                                     </button>
                                     <button
                                         type="button"
-                                        onClick={() => {
-                                            setPostMediaType('video');
-                                            if (!videoUrl && !customVideoUrl) {
-                                                setVideoUrl(PRESET_VIDEOS[0].url);
-                                            }
-                                        }}
+                                        onClick={() => setPostMediaType('video')}
+                                        disabled={loading}
                                         className={`flex-1 py-2 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all font-mono ${
                                             postMediaType === 'video'
                                                 ? 'bg-signal-orange text-white shadow-lg shadow-orange-500/10'
@@ -713,125 +736,31 @@ function CreateFormContent() {
                             </div>
 
                             {postMediaType === 'photo' ? (
-                                <>
-                                    <ImageUpload 
-                                        value={customImageUrl} 
-                                        onChange={setCustomImageUrl} 
-                                        label="Upload Build Photo" 
-                                    />
-                                    
-                                    <div className="space-y-2">
-                                        <label className="text-[9px] font-black text-zinc-500 uppercase font-mono block">Or select from presets</label>
-                                        <div className="flex gap-2 overflow-x-auto py-1">
-                                            {PRESET_IMAGES.map((img, idx) => (
-                                                <button
-                                                    key={idx}
-                                                    type="button"
-                                                    onClick={() => {
-                                                        setImageUrl(img);
-                                                        setCustomImageUrl('');
-                                                    }}
-                                                    className={`relative w-12 h-12 rounded-lg overflow-hidden border-2 flex-shrink-0 ${imageUrl === img && !customImageUrl ? 'border-signal-orange scale-102' : 'border-transparent'}`}
-                                                >
-                                                    <img src={img} alt="preset" className="w-full h-full object-cover" />
-                                                </button>
-                                            ))}
-                                        </div>
-                                    </div>
-                                </>
+                                <ImageUpload value={customImageUrl} onChange={setCustomImageUrl} label="Ajouter ma photo" />
                             ) : (
                                 <>
-                                    <div className="space-y-1.5">
-                                        <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest font-mono block">Upload Reel Video File</label>
-                                        <div className="relative border-2 border-dashed border-white/10 hover:border-signal-orange/40 bg-white/2 hover:bg-signal-orange/1 rounded-2xl p-6 flex flex-col items-center justify-center cursor-pointer overflow-hidden transition-all group">
-                                            <input
-                                                type="file"
-                                                accept="video/*"
-                                                onChange={handleVideoFileChange}
-                                                className="absolute inset-0 opacity-0 cursor-pointer z-10"
-                                            />
-                                            {customVideoUrl ? (
-                                                <div className="space-y-2 text-center z-20">
-                                                    <video src={customVideoUrl} className="max-h-48 rounded-xl mx-auto" controls />
-                                                    <p className="text-[10px] text-signal-orange font-bold uppercase font-mono">Video Selected</p>
-                                                    <button
-                                                        type="button"
-                                                        onClick={(e) => {
-                                                            e.stopPropagation();
-                                                            setCustomVideoUrl('');
-                                                            setVideoUrl(PRESET_VIDEOS[0].url);
-                                                        }}
-                                                        className="text-[9px] text-red-400 hover:text-red-300 font-bold uppercase font-mono underline relative z-30"
-                                                    >
-                                                        Remove Video
-                                                    </button>
-                                                </div>
-                                            ) : videoUploading ? (
-                                                <div className="text-center py-4 space-y-2 animate-pulse">
-                                                    <p className="text-xs text-white font-mono uppercase">Reading video matrix...</p>
-                                                </div>
-                                            ) : (
-                                                <div className="text-center space-y-2 pointer-events-none select-none">
-                                                    <div className="w-12 h-12 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center mx-auto group-hover:border-signal-orange/30 group-hover:bg-signal-orange/5 transition-colors">
-                                                        <Upload className="h-5 w-5 text-zinc-500 group-hover:text-signal-orange transition-colors" />
-                                                    </div>
-                                                    <div>
-                                                        <p className="text-xs text-white font-bold uppercase tracking-wide">Upload Video File</p>
-                                                        <p className="text-[9px] text-zinc-500 font-mono mt-0.5 uppercase">MP4, MOV or WEBM (max 15MB)</p>
-                                                    </div>
-                                                </div>
-                                            )}
-                                        </div>
-                                    </div>
-
-                                    {/* Video URL Input */}
-                                    <div className="space-y-1.5">
-                                        <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest font-mono block">Or enter a public Video URL</label>
-                                        <input
-                                            type="text"
-                                            value={customVideoUrl.startsWith('data:') ? '' : customVideoUrl}
-                                            onChange={e => {
-                                                setCustomVideoUrl(e.target.value);
-                                                setVideoUrl('');
-                                            }}
-                                            placeholder="https://example.com/my-cool-car-video.mp4"
-                                            className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder-text-muted text-sm focus:outline-none focus:border-signal-orange/40 transition-all font-semibold"
-                                        />
-                                    </div>
-
-                                    {/* Preset videos selection */}
-                                    <div className="space-y-2">
-                                        <label className="text-[9px] font-black text-zinc-500 uppercase font-mono block">Or select from high-quality presets</label>
-                                        <div className="flex gap-2 overflow-x-auto py-1">
-                                            {PRESET_VIDEOS.map((vid, idx) => (
-                                                <button
-                                                    key={idx}
-                                                    type="button"
-                                                    onClick={() => {
-                                                        setVideoUrl(vid.url);
-                                                        setCustomVideoUrl('');
-                                                    }}
-                                                    className={`relative w-24 h-14 rounded-lg overflow-hidden border-2 flex-shrink-0 flex flex-col justify-end p-1.5 ${videoUrl === vid.url && !customVideoUrl ? 'border-signal-orange scale-102' : 'border-transparent'}`}
-                                                >
-                                                    <img src={vid.cover} alt={vid.name} className="absolute inset-0 w-full h-full object-cover opacity-60" />
-                                                    <div className="absolute inset-0 bg-black/40" />
-                                                    <span className="relative text-[8px] font-bold font-mono text-white uppercase truncate w-full text-left">{vid.name}</span>
-                                                </button>
-                                            ))}
-                                        </div>
+                                    <div className="space-y-3">
+                                        <label htmlFor="post-video-file" className="block text-sm font-semibold text-white">Ajouter ta vidéo</label>
+                                        <input id="post-video-file" type="file" accept="video/mp4,video/webm,video/quicktime" onChange={handleVideoFileChange} disabled={loading} className="w-full rounded-xl border border-white/15 p-3 text-xs text-zinc-300 file:mr-3 file:rounded-lg file:border-0 file:bg-white/10 file:px-3 file:py-2 file:text-white" />
+                                        <p className="text-xs text-zinc-400">MP4, WebM ou MOV · 15 Mo maximum · MP4 recommandé.</p>
+                                        {videoFile && <div className="space-y-2"><video src={videoPreview || undefined} controls playsInline preload="metadata" className="mx-auto max-h-56 w-full rounded-xl bg-black"/><p className="break-all text-xs text-zinc-300">{videoFile.name}</p><button type="button" disabled={loading} onClick={() => setVideoFile(null)} className="min-h-11 text-sm text-red-300 underline">Retirer la vidéo</button></div>}
+                                        <label htmlFor="post-video-url" className="block text-xs text-zinc-400">Ou lien vidéo HTTPS public</label>
+                                        <input id="post-video-url" type="url" value={customVideoUrl} onChange={e => { setCustomVideoUrl(e.target.value); setVideoFile(null); }} disabled={loading} placeholder="https://…" className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white"/>
                                     </div>
                                 </>
                             )}
                         </div>
 
+                        </fieldset>
+
                         {error && <div className="p-4 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-xs font-bold font-mono">{error}</div>}
 
                         <button
                             type="submit"
-                            disabled={loading}
+                            disabled={loading || !!recoveryId}
                             className="w-full py-3 bg-signal-orange text-white font-bold rounded-xl text-sm flex items-center justify-center gap-2 hover:bg-signal-orange-dim transition-all active:scale-[0.98] disabled:opacity-50"
                         >
-                            {loading ? 'Publishing...' : <>Publish Post <ArrowRight className="h-4 w-4" /></>}
+                            {loading ? 'Publication en cours…' : <>{publicationPending ? 'Vérifier et réessayer' : 'Publier'} <ArrowRight className="h-4 w-4" /></>}
                         </button>
                     </motion.form>
                 )}
@@ -1321,9 +1250,10 @@ function CreateFormContent() {
 }
 
 export default function CreatePage() {
+    const { user } = useAuth();
     return (
         <Suspense fallback={<div className="py-20 text-center text-zinc-500 font-mono uppercase tracking-widest animate-pulse">Loading creation console...</div>}>
-            <CreateFormContent />
+            <CreateFormContent key={user?.id || 'guest'} />
         </Suspense>
     );
 }
