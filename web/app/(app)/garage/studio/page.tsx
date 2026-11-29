@@ -6,7 +6,7 @@ import {useAuth} from '@/context/AuthProvider';
 import {StudioProductPicker} from '@/components/StudioProductPicker';
 import {StudioViewport} from '@/components/StudioViewport';
 import dynamic from 'next/dynamic';
-const StudioPbrPreview=dynamic(()=>import('@/components/StudioPbrPreview').then(m=>m.StudioPbrPreview),{ssr:false,loading:()=> <p className="py-10 text-center text-zinc-400">Chargement du laboratoire visuel…</p>});
+import {StudioSourceGallery} from '@/components/StudioSourceGallery';
 import {Build,PAINTS,WHEELS,STOCK,normalizeBuild,meshFor,projectMesh} from '@/lib/studio-mesh';
 
 const PRESETS:{label:string;build:Build}[]=[
@@ -73,7 +73,7 @@ function Studio({account}:{account:string}){
  return <main className="mx-auto max-w-6xl space-y-5 pb-20">
   <Link href="/garage" className="inline-flex min-h-11 items-center gap-2 text-sm text-zinc-400 hover:text-white"><ArrowLeft className="h-4 w-4"/> Mon garage</Link>
   <header><p className="text-xs font-bold uppercase tracking-[.22em] text-orange-400">VROOQ · STUDIO / CONCEPT LAB</p><h1 className="mt-2 text-3xl font-black tracking-tight text-white sm:text-5xl">Ton style. Ta création.</h1><p className="mt-3 max-w-2xl text-sm leading-6 text-zinc-400">Configure d’abord l’apparence actuelle de ta voiture, puis crée une version personnalisée. Les offres réelles sont accessibles dans le Studio. La maquette 3D reste générique tant que le modèle exact n’est pas disponible.</p></header>
-  <StudioPbrPreview/>
+  <StudioSourceGallery/>
   <details className="space-y-4 rounded-2xl border border-white/10 p-3"><summary className="cursor-pointer text-sm font-bold text-zinc-400">Ancienne maquette conceptuelle · prototype uniquement</summary>
   <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#1b1d21] p-4"><div><h2 className="font-bold text-white">Configuration de départ</h2><p className="mt-1 text-xs text-zinc-400">{initialSet?'Ton apparence actuelle déclarée sert de référence à la comparaison.':'Choisis les couleurs et jantes actuelles, puis définis-les comme référence. Par défaut : maquette argent.'}</p></div><button type="button" onClick={()=>{setInitialBuild({...build});setInitialSet(true);setBefore(false);}} className="min-h-11 rounded-xl border border-orange-500/30 px-4 text-sm font-bold text-orange-300">Définir l’apparence actuelle</button></section>
   <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
