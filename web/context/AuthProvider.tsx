@@ -90,8 +90,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const [loading, setLoading] = useState(true);
     const [authError, setAuthError] = useState<string | null>(null);
     const [recovering, setRecovering] = useState(false);
+    const [logoutError, setLogoutError] = useState(false);
     const router = useRouter();
     const recoveryInFlight = useRef<Promise<void> | null>(null);
+    const signOutInFlight = useRef(false);
     const profileSyncUser = useRef<string | null>(null);
     const hadUserSession = useRef(false);
     const rejectedByServer = useRef(false);
@@ -105,6 +107,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }, []);
 
     const retryAuth = useCallback(async () => {
+        if (signOutInFlight.current) return;
         if (recoveryInFlight.current) return recoveryInFlight.current;
 
         const task = (async () => {
@@ -113,6 +116,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 const { data, error } = await supabase.auth.getSession();
                 if (error) throw error;
 
+                if (signOutInFlight.current) return;
                 let fresh = data.session;
                 if (requiresRefresh(fresh) || rejectedByServer.current) {
                     // A single explicit refresh also covers inactive tabs which resumed after expiry.
@@ -122,10 +126,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 }
                 if (requiresRefresh(fresh)) throw new Error('La session ne peut pas être renouvelée.');
 
+                if (signOutInFlight.current) return;
                 rejectedByServer.current = false;
                 syncState(fresh);
                 setAuthError(!fresh && hadUserSession.current ? 'Ta session a expiré. Reconnecte-toi pour continuer.' : null);
             } catch (cause) {
+                if (signOutInFlight.current) return;
                 console.warn('[Auth] Session renewal failed:', cause);
                 // Do not revoke tokens on a transient network/Auth service outage.
                 // Do not claim the user is authenticated while their JWT is expired.
@@ -161,8 +167,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         };
 
         const { data: { subscription } } = supabase.auth.onAuthStateChange((event, nextSession) => {
-            if (!mounted) return;
+            if (!mounted || (signOutInFlight.current && event !== 'SIGNED_OUT')) return;
             if (event === 'SIGNED_OUT') {
+                setLogoutError(false);
                 profileSyncUser.current = null;
                 hadUserSession.current = false;
                 rejectedByServer.current = false;
@@ -220,22 +227,41 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }, [retryAuth, syncState]);
 
     const signOut = async () => {
+        if (signOutInFlight.current) return;
+        signOutInFlight.current = true;
+        setLogoutError(false);
+        setAuthError(null);
         try {
-            await supabase.auth.signOut({ scope: 'local' });
-        } catch (cause) {
-            console.warn('[Auth] Sign out failed:', cause);
-        } finally {
+            // Let an already started renewal finish before invalidating its session.
+            await recoveryInFlight.current;
+            const { error } = await supabase.auth.signOut({ scope: 'local' });
+            if (error) throw error;
             syncState(null);
             profileSyncUser.current = null;
             hadUserSession.current = false;
             rejectedByServer.current = false;
-            router.push('/login');
+            setAuthError(null);
+            router.replace('/login');
+        } catch {
+            // Do not simulate logout by clearing React state while a stored session may remain.
+            setLogoutError(true);
+        } finally {
+            signOutInFlight.current = false;
         }
     };
 
     return (
         <AuthContext.Provider value={{ user, session, loading, authError, recovering, retryAuth, signOut }}>
             {children}
+            {logoutError && (
+                <div className="fixed inset-x-3 top-3 z-[100] mx-auto max-w-lg rounded-2xl border border-amber-500/40 bg-zinc-950 p-4 text-sm text-white shadow-xl">
+                    <p role="alert" className="leading-relaxed">La déconnexion n’a pas été confirmée. Ta session peut encore être active sur cet appareil.</p>
+                    <div className="mt-3 flex flex-wrap gap-3">
+                        <button type="button" onClick={() => void signOut()} className="rounded-lg bg-white px-4 py-2 font-semibold text-zinc-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Réessayer</button>
+                        <button type="button" onClick={() => setLogoutError(false)} className="rounded-lg border border-white/20 px-4 py-2 text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Fermer le message</button>
+                    </div>
+                </div>
+            )}
         </AuthContext.Provider>
     );
 }
