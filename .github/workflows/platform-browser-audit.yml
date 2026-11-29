@@ -15,7 +15,7 @@ jobs:
     timeout-minutes: 12
     env:
       PLAYWRIGHT_HOME: ${{ runner.temp }}/vrooq-qa
-      VROOQ_QA_URL: https://6b0c91670c9b690164f27be4--crankd.netlify.app
+      VROOQ_QA_URL: https://6b0cad09682fe009b7cfd4bb--crankd.netlify.app
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

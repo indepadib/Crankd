@@ -17,7 +17,6 @@ export default function MySpacePage() {
   useEffect(()=>{
     if(!user || !session?.access_token || authError) return;
     let mounted=true;
-    setSnapshot(prev=>({...prev,loading:true,error:false}));
     void (async()=>{
       try {
       const [cars,shop,listings]=await Promise.all([
@@ -43,7 +42,7 @@ export default function MySpacePage() {
   if(authLoading)return <div role="status" className="py-20 text-center text-sm text-zinc-400">Ouverture de ton espace…</div>;
   if(!user)return <div className="mx-auto max-w-xl space-y-5 py-10 text-center"><h1 className="text-2xl font-black text-white">Connecte-toi pour personnaliser VROOQ</h1><Link href="/login" className="inline-flex rounded-xl bg-orange-500 px-5 py-3 font-bold text-black">Se connecter</Link></div>;
   const actions = tab==='driver' ? [
-    {number:'1',title:'Ajoute ta voiture',detail:'Avec les caractéristiques de ta carte grise marocaine.',href:(snapshot.vehicleCount??0)>0?'/garage':'/garage/add',done:(snapshot.vehicleCount??0)>0,button:(snapshot.vehicleCount??0)>0?'Mon garage':'Ajouter ma voiture'},
+    {number:'1',title:'Ajoute ta voiture',detail:'Avec les caractéristiques de ta carte grise marocaine.',href:snapshot.vehicleCount===0?'/garage/add':'/garage',done:(snapshot.vehicleCount??0)>0,button:snapshot.vehicleCount===0?'Ajouter ma voiture':'Mon garage'},
     {number:'2',title:'Trouve une pièce ou demande plusieurs devis',detail:'Catalogue ou demande de pièce aux vendeurs spécialisés.',href:'/marketplace/parts/request',done:false,button:'Demander un devis'},
     {number:'3',title:'Rejoins des passionnés',detail:'Découvre les clubs en lien avec ton véhicule.',href:'/communities',done:false,button:'Les clubs'},
   ] : [
@@ -67,7 +66,7 @@ export default function MySpacePage() {
           <Store className="mt-1 h-6 w-6 text-orange-400"/><span><strong className="block text-lg text-white">Ma Boutique</strong><span className="mt-1 block text-xs leading-5 text-zinc-400">Vendeur · annonces · demandes</span><span className="mt-2 block text-xs text-orange-300">{snapshot.loading?'Chargement…':(snapshot.sellerActive===null?'Statut indisponible':snapshot.sellerActive?'Boutique active':'Boutique à activer')+' · '+(snapshot.listingCount===null?'Annonces indisponibles':snapshot.listingCount+' annonce(s)')}</span></span>
         </button>
       </div>
-      {snapshot.error&&<div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/25 p-4 text-sm text-amber-200"><span>Certaines données de ton compte sont indisponibles. Elles ne sont pas supprimées.</span><button type="button" disabled={snapshot.loading} onClick={()=>setRetry(n=>n+1)} className="min-h-11 rounded-lg border border-amber-400/30 px-3 font-bold">Réessayer</button></div>}
+      {snapshot.error&&<div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/25 p-4 text-sm text-amber-200"><span>Certaines données de ton compte n’ont pas pu être chargées.</span><button type="button" disabled={snapshot.loading} onClick={()=>{setSnapshot(prev=>({...prev,loading:true,error:false}));setRetry(n=>n+1);}} className="min-h-11 rounded-lg border border-amber-400/30 px-3 font-bold">Réessayer</button></div>}
       <Link href="/feed" className="flex items-center justify-between gap-3 rounded-2xl border border-orange-500/30 bg-orange-500/10 p-5 text-white transition-colors hover:bg-orange-500/15"><span className="flex items-center gap-3"><Compass className="h-6 w-6 text-orange-400"/><span><strong className="block text-base">Ouvrir mon fil d’actualité</strong><span className="mt-1 block text-xs text-zinc-300">Publications, passionnés et communauté VROOQ</span></span></span><ArrowRight className="h-5 w-5 shrink-0 text-orange-400"/></Link>
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-xl font-black text-white">{tab==='driver'?'Mes prochaines actions':'Mon parcours vendeur'}</h2><span className="text-xs text-zinc-400">{snapshot.loading?'Actualisation…':'Informations de mon compte'}</span></div>
