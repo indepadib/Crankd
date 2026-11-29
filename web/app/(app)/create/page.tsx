@@ -88,6 +88,46 @@ function CreateFormContent() {
     const postLock = useRef(false);
     const pendingPost = useRef<{ id: string; author_id: string; title: string; body: string; image_url: string; content_type: 'media' | 'video'; tags: string[]; community_id: string | null } | null>(null);
     const [publicationPending, setPublicationPending] = useState(false);
+    const [recoveryId, setRecoveryId] = useState<string | null>(null);
+    const [recoveryMissing, setRecoveryMissing] = useState(false);
+    const receiptKey = user ? 'vrooq-publication-receipt-v1-' + user.id : '';
+    useEffect(() => {
+        if (!receiptKey) return;
+        try {
+            const id = localStorage.getItem(receiptKey);
+            if (id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) setRecoveryId(id);
+        } catch { /* Storage disabled: same-form retry remains available. */ }
+    }, [receiptKey]);
+
+    function clearReceipt() {
+        try { if (receiptKey) localStorage.removeItem(receiptKey); } catch { /* Best effort. */ }
+        setRecoveryId(null);
+        setRecoveryMissing(false);
+    }
+
+    async function checkPreviousPublication() {
+        if (!user || !recoveryId || postLock.current) return;
+        postLock.current = true;
+        setLoading(true);
+        setRecoveryMissing(false);
+        setError(null);
+        try {
+            const { data, error: readError } = await supabase.from('posts').select('id')
+                .eq('id', recoveryId).eq('author_id', user.id).maybeSingle();
+            if (readError) throw readError;
+            if (data) {
+                clearReceipt();
+                router.push('/feed?post=' + encodeURIComponent(data.id));
+            } else {
+                setRecoveryMissing(true);
+            }
+        } catch {
+            setError('Impossible de vérifier la publication précédente. Réessaie quand la connexion est stable.');
+        } finally {
+            setLoading(false);
+            postLock.current = false;
+        }
+    }
     useEffect(() => {
         const preview = videoFile ? URL.createObjectURL(videoFile) : '';
         setVideoPreview(preview);
@@ -255,7 +295,7 @@ function CreateFormContent() {
     // must not cause a second database row or re-upload an already stored file.
     const handlePublishPost = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (postLock.current) return;
+        if (postLock.current || recoveryId) return;
         if (!user) { setError('Connecte-toi pour publier.'); return; }
         if (pendingPost.current && pendingPost.current.author_id !== user.id) {
             setError('Le compte a changé. Reviens au fil avant de publier.');
@@ -306,6 +346,8 @@ function CreateFormContent() {
                     content_type: isVideo ? 'video' : 'media', tags: cleanTags, community_id: communityId || null,
                 };
                 setPublicationPending(true);
+                // Persist only an opaque receipt, never the text, media or credentials.
+                try { if (receiptKey) localStorage.setItem(receiptKey, postId); } catch { /* Same-form retry still works. */ }
             }
 
             const payload = pendingPost.current;
@@ -316,12 +358,14 @@ function CreateFormContent() {
                 return !!data;
             };
             if (wasPending && await verifyExisting()) {
-                router.push('/feed');
+                clearReceipt();
+                router.push('/feed?post=' + encodeURIComponent(payload.id));
                 return;
             }
             const { error: insertError } = await supabase.from('posts').insert(payload);
             if (insertError && !(await verifyExisting())) throw insertError;
-            router.push('/feed');
+            clearReceipt();
+            router.push('/feed?post=' + encodeURIComponent(payload.id));
         } catch {
             setError(pendingPost.current
                 ? 'Publication non confirmée. Utilise « Vérifier et réessayer » : le même identifiant et le média déjà envoyé seront réutilisés.'
@@ -483,6 +527,13 @@ function CreateFormContent() {
 
     return (
         <div className="space-y-8 max-w-3xl mx-auto pb-12">
+            {recoveryId && <section aria-label="Publication précédente" className="space-y-3 rounded-2xl border border-amber-400/30 bg-amber-400/5 p-4 text-sm text-amber-100">
+                <h2 className="font-bold text-white">Une publication reste à vérifier</h2>
+                <p>La dernière publication n’a peut-être pas été confirmée. Vérifie son état avant d’en créer une nouvelle.</p>
+                <button type="button" disabled={loading} onClick={() => void checkPreviousPublication()} className="min-h-11 rounded-xl bg-orange-500 px-4 font-bold text-black disabled:opacity-50">{loading ? 'Vérification…' : 'Vérifier ma publication'}</button>
+                {recoveryMissing && <div className="space-y-2"><p role="status">Aucune publication trouvée pour cet identifiant. Le contenu précédent n’a pas été conservé sur cet appareil.</p><button type="button" disabled={loading} onClick={() => { clearReceipt(); setError(null); }} className="min-h-11 rounded-xl border border-white/20 px-4 text-white">Commencer une nouvelle publication</button></div>}
+                {error && <p role="alert">{error}</p>}
+            </section>}
             
             {/* Header Row */}
             <div className="flex justify-between items-start">
@@ -550,7 +601,7 @@ function CreateFormContent() {
                         exit={{ opacity: 0, y: -12 }}
                         className="glass-panel p-6 rounded-3xl border border-white/8 space-y-6 shadow-xl"
                     >
-                        <fieldset disabled={loading || publicationPending} className="min-w-0 space-y-6 disabled:opacity-70">
+                        <fieldset disabled={loading || publicationPending || !!recoveryId} className="min-w-0 space-y-6 disabled:opacity-70">
                         <div className="space-y-1.5">
                             <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest font-mono">Build Title</label>
                             <input
@@ -706,7 +757,7 @@ function CreateFormContent() {
 
                         <button
                             type="submit"
-                            disabled={loading}
+                            disabled={loading || !!recoveryId}
                             className="w-full py-3 bg-signal-orange text-white font-bold rounded-xl text-sm flex items-center justify-center gap-2 hover:bg-signal-orange-dim transition-all active:scale-[0.98] disabled:opacity-50"
                         >
                             {loading ? 'Publication en cours…' : <>{publicationPending ? 'Vérifier et réessayer' : 'Publier'} <ArrowRight className="h-4 w-4" /></>}
