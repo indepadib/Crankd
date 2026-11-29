@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
     X, 
@@ -38,6 +38,10 @@ export function DetailModal({ isOpen, onClose, type, data, onActionSuccess }: De
     const [commentText, setCommentText] = useState('');
     const [isSubmittingComment, setIsSubmittingComment] = useState(false);
     const [commentError, setCommentError] = useState('');
+    const [commentLoadStatus, setCommentLoadStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+    const [commentRetry, setCommentRetry] = useState(0);
+    const commentScope = useRef(0);
+    const commentWriteLock = useRef(false);
 
 
     // Parse description/body JSON if structured
@@ -81,9 +85,11 @@ export function DetailModal({ isOpen, onClose, type, data, onActionSuccess }: De
 
     // Load comments for the current post only.
     useEffect(() => {
+        const scope = ++commentScope.current;
         setComments([]);
         setCommentText('');
         setCommentError('');
+        setCommentLoadStatus('loading');
         if (!isOpen || !data?.id || type !== 'post') return;
         let cancelled = false;
         const loadComments = async () => {
@@ -100,16 +106,18 @@ export function DetailModal({ isOpen, onClose, type, data, onActionSuccess }: De
                     text: c.comment_text,
                     created_at: c.created_at,
                 })));
+                setCommentLoadStatus('ready');
             } catch {
                 if (!cancelled) {
                     setComments([]);
+                    setCommentLoadStatus('error');
                     setCommentError('Les commentaires ne sont pas disponibles actuellement.');
                 }
             }
         };
         void loadComments();
-        return () => { cancelled = true; };
-    }, [isOpen, data?.id, type, user?.id]);
+        return () => { cancelled = true; if (commentScope.current === scope) ++commentScope.current; };
+    }, [isOpen, data?.id, type, user?.id, commentRetry]);
 
     const handleSendComment = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -117,11 +125,15 @@ export function DetailModal({ isOpen, onClose, type, data, onActionSuccess }: De
             setCommentError('Connecte-toi pour publier un commentaire.');
             return;
         }
-        if (isSubmittingComment) return;
+        if (commentWriteLock.current || commentLoadStatus !== 'ready') return;
         if (commentText.trim().length > 2000) {
             setCommentError('Le commentaire ne doit pas dépasser 2 000 caractères.');
             return;
         }
+        const scope = commentScope.current;
+        const postId = data.id;
+        const text = commentText.trim();
+        commentWriteLock.current = true;
         setIsSubmittingComment(true);
         setCommentError('');
         try {
@@ -129,18 +141,20 @@ export function DetailModal({ isOpen, onClose, type, data, onActionSuccess }: De
             if (profileError || !profile?.username) throw new Error('Profil indisponible');
             const username = profile.username;
             const {data:created,error:insertError} = await supabase.from('post_comments').insert({
-                post_id:data.id,author_id:user.id,author_username:username,comment_text:commentText.trim(),
+                post_id:postId,author_id:user.id,author_username:username,comment_text:text,
             }).select('id,author_username,comment_text,created_at').single();
             if (insertError || !created) throw new Error('Commentaire non enregistré');
+            if (commentScope.current !== scope) return;
             setComments(existing=>[{
-                id:created.id,author:'@'+created.author_username,
+                id:created.id,author:'@'+created.author_username.replace(/^@/, ''),
                 text:created.comment_text,created_at:created.created_at,
-            },...existing]);
-            setCommentText('');
+            },...existing.filter(c => c.id !== created.id)]);
+            setCommentText(current => current.trim() === text ? '' : current);
             onActionSuccess?.();
         } catch {
-            setCommentError('Publication du commentaire impossible. Aucun commentaire n’a été ajouté.');
+            if (commentScope.current === scope) setCommentError('Enregistrement non confirmé. Vérifie les commentaires avant de réessayer.');
         } finally {
+            commentWriteLock.current = false;
             setIsSubmittingComment(false);
         }
     };
@@ -428,12 +442,13 @@ export function DetailModal({ isOpen, onClose, type, data, onActionSuccess }: De
                                     placeholder="Écris un commentaire…"
                                     aria-label="Ton commentaire"
                                     maxLength={2000}
+                                    disabled={!user || isSubmittingComment || commentLoadStatus !== 'ready'}
                                     className="flex-1 px-4 py-3 bg-white/2 border border-white/10 rounded-xl text-white placeholder-text-muted text-sm focus:outline-none focus:border-signal-orange/40 transition-all font-semibold"
                                     required
                                 />
                                 <button
                                     type="submit"
-                                    disabled={isSubmittingComment || !user || !commentText.trim()}
+                                    disabled={isSubmittingComment || !user || !commentText.trim() || commentLoadStatus !== 'ready'}
                                     aria-label="Envoyer le commentaire"
                                     className="p-3 bg-signal-orange text-white rounded-xl hover:bg-orange-600 transition-colors disabled:opacity-50"
                                 >
@@ -441,7 +456,9 @@ export function DetailModal({ isOpen, onClose, type, data, onActionSuccess }: De
                                 </button>
                             </form>
 
+                            {commentLoadStatus === 'loading' && <p role="status" className="text-xs text-zinc-300">Chargement des commentaires…</p>}
                             {commentError && <p role="alert" className="text-xs text-amber-200">{commentError}</p>}
+                            {commentLoadStatus === 'error' && <button type="button" disabled={isSubmittingComment} onClick={() => setCommentRetry(n => n + 1)} className="text-sm text-white underline">Réessayer le chargement</button>}
                             {/* Comments List */}
                             <div className="space-y-4 pt-2">
                                 {comments.map((comment) => (
