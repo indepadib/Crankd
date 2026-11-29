@@ -3,6 +3,9 @@ on:
   pull_request:
     paths:
       - 'web/lib/studio-catalog.ts'
+      - 'web/lib/studio-mesh.ts'
+      - 'web/lib/studio-triangulate.ts'
+      - 'web/tests/studio-triangulate.test.mjs'
       - 'web/tests/studio-catalog.test.mjs'
       - 'web/tests/studio-asset-inspect.test.mjs'
       - 'web/scripts/studio-asset-*.mjs'
@@ -22,5 +25,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: node --test web/tests/studio-catalog.test.mjs web/tests/studio-asset-inspect.test.mjs
+      - run: node --test web/tests/studio-catalog.test.mjs web/tests/studio-asset-inspect.test.mjs web/tests/studio-triangulate.test.mjs
       - run: node web/scripts/studio-asset-check.mjs
