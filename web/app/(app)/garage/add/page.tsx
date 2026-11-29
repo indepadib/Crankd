@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { FormEvent, useEffect, useMemo, useState, useRef } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, ArrowRight, BookOpenCheck, CarFront, Check, ShieldAlert, Users } from 'lucide-react';
 import { useAuth } from '@/context/AuthProvider';
@@ -26,6 +26,12 @@ function relevantClubs(make: string, model: string, clubs: Club[]): Club[] {
 }
 
 export default function AddVehiclePage() {
+  const { user, loading } = useAuth();
+  if (loading) return <p role="status" className="py-12 text-center text-sm text-zinc-400">Chargement du garage…</p>;
+  return <AddVehicleForm key={user?.id || 'guest'} />;
+}
+
+function AddVehicleForm() {
   const { user, loading: authLoading } = useAuth();
   const [method,setMethod] = useState<Method>('manual');
   const [showAdvanced,setShowAdvanced] = useState(false);
@@ -43,6 +49,9 @@ export default function AddVehiclePage() {
   const [clubs,setClubs] = useState<Club[]>([]);
   const [joinClubs,setJoinClubs] = useState(false);
   const [saving,setSaving] = useState(false);
+  const saveLock = useRef(false);
+  const pendingVehicle = useRef<{id:string;owner_id:string;make:string;model:string;year:number}|null>(null);
+  const [retryPending,setRetryPending] = useState(false);
   const [registered,setRegistered] = useState(false);
   const [savedId,setSavedId] = useState('');
   const [notice,setNotice] = useState('');
@@ -59,7 +68,7 @@ export default function AddVehiclePage() {
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!user || saving) return;
+    if (!user || authLoading || saveLock.current || registered) return;
     setError('');
     const modelYear = Number(year);
     if (make.trim().length < 2 || !model.trim() || !Number.isInteger(modelYear) ||
@@ -72,17 +81,40 @@ export default function AddVehiclePage() {
     if(vin && (!/^[A-HJ-NPR-Z0-9]{17}$/.test(vin)||!vinConsent)){
       setError('Vérifie les 17 caractères du VIN et confirme ton accord pour le stocker de manière privée.');return;
     }
+    saveLock.current = true;
     setSaving(true);
+    setNotice('');
+    const warnings: string[] = [];
+    let vehicleConfirmed = false;
     try {
       const {data:auth,error:authError} = await supabase.auth.getUser();
       if (authError || auth.user?.id !== user.id) throw new Error('Connecte-toi pour enregistrer ta voiture.');
-      const {data:vehicle,error:vehicleError} = await supabase.from('vehicles').insert({
-        owner_id:user.id, make:make.trim(), model:model.trim(), year:modelYear,
-      }).select('id').single();
-      if (vehicleError || !vehicle) throw new Error('Impossible d’enregistrer la voiture. Réessaie.');
-
-      const id = String(vehicle.id);
+      const isRetry = pendingVehicle.current !== null;
+      if (!pendingVehicle.current) {
+        pendingVehicle.current = {id:crypto.randomUUID(),owner_id:user.id,make:make.trim(),model:model.trim(),year:modelYear};
+        setRetryPending(true);
+      }
+      const payload = pendingVehicle.current;
+      if (payload.owner_id !== user.id) throw new Error('Compte modifié.');
+      const verifyExisting = async () => {
+        const {data,error:readError} = await supabase.from('vehicles').select('id,owner_id,make,model,year')
+          .eq('id',payload.id).eq('owner_id',payload.owner_id).maybeSingle();
+        if (readError) throw readError;
+        if (!data) return false;
+        if (data.make !== payload.make || data.model !== payload.model || data.year !== payload.year) {
+          throw new Error('Enregistrement différent.');
+        }
+        return true;
+      };
+      if (!(isRetry && await verifyExisting())) {
+        const {data:vehicle,error:vehicleError} = await supabase.from('vehicles').insert(payload).select('id').single();
+        if ((vehicleError || !vehicle) && !(await verifyExisting())) throw new Error('Enregistrement non confirmé.');
+      }
+      const id = payload.id;
+      pendingVehicle.current = null;
+      setRetryPending(false);
       setSavedId(id);
+      vehicleConfirmed = true;
       setRegistered(true);
       try { sessionStorage.setItem('vrooq-find-parts-vehicle',id); } catch { /* Private mode */ }
 
@@ -96,24 +128,29 @@ export default function AddVehiclePage() {
           first_registration_date:firstRegistration || null,
           source_method:method,
         });
-        if (specError) setNotice('La voiture est enregistrée, mais certaines caractéristiques techniques n’ont pas pu être sauvegardées.');
+        if (specError) warnings.push('Certaines caractéristiques techniques n’ont pas pu être sauvegardées.');
       }
 
       if(vin&&vinConsent){
         const {error:vinError}=await supabase.from('vehicle_private_identifiers').insert({
           vehicle_id:id,owner_id:user.id,vin,consented_at:new Date().toISOString(),
         });
-        if(vinError)setNotice('La voiture a été enregistrée, mais le VIN privé n’a pas pu être sauvegardé.');
+        if(vinError)warnings.push('Le VIN privé n’a pas pu être sauvegardé.');
       }
 
       if (joinClubs && suggested.length) {
         const {error:membershipError} = await supabase.from('community_members')
           .upsert(suggested.map(c=>({community_id:c.id,user_id:user.id})),{onConflict:'community_id,user_id',ignoreDuplicates:true});
-        if (membershipError) setNotice('Voiture enregistrée ; l’adhésion au club est à confirmer dans la rubrique Clubs.');
+        if (membershipError) warnings.push('L’adhésion au club est à confirmer dans la rubrique Clubs.');
       }
-    } catch(cause) {
-      setError(cause instanceof Error ? cause.message : 'L’enregistrement a échoué.');
-    } finally { setSaving(false); }
+    } catch {
+      if (vehicleConfirmed) warnings.push('Certaines informations complémentaires restent à vérifier dans ton garage.');
+      else setError(pendingVehicle.current ? 'Enregistrement non confirmé. Vérifie et réessaie : le même identifiant sera utilisé.' : 'Impossible de confirmer ta session. Reconnecte-toi si nécessaire.');
+    } finally {
+      setNotice(warnings.join(' '));
+      saveLock.current = false;
+      setSaving(false);
+    }
   }
 
   return (
@@ -131,7 +168,8 @@ export default function AddVehiclePage() {
           <div className="flex items-center gap-2 text-orange-400"><Check className="h-5 w-5"/><span className="font-bold">Voiture ajoutée à ton garage</span></div>
           <h2 className="text-xl font-black text-white">{make} {model} · {year}</h2>
           {fuel && <p className="text-sm text-zinc-300">Carburant déclaré : {fuelLabels[fuel]}</p>}
-          {notice && <p className="text-sm text-amber-200">{notice}</p>}
+          {saving && <p role="status" className="text-sm text-zinc-300">Enregistrement des informations complémentaires…</p>}
+          {notice && <p role="status" className="text-sm text-amber-200">{notice}</p>}
           <p className="text-sm leading-6 text-zinc-300">Les pièces affichées utilisent les caractéristiques saisies par leurs vendeurs. La compatibilité exacte devra être vérifiée avec la référence OEM.</p>
           <div className="flex flex-wrap gap-3">
             <Link href="/marketplace/parts" className="rounded-xl bg-orange-500 px-5 py-3 text-sm font-bold text-black">Chercher des pièces <ArrowRight className="ml-1 inline h-4 w-4"/></Link>
@@ -142,6 +180,7 @@ export default function AddVehiclePage() {
       ) : (
         <>
           <form onSubmit={onSubmit} className="space-y-6 rounded-3xl border border-white/10 bg-[#1b1c1e] p-5 sm:p-7">
+            <fieldset disabled={saving || retryPending} className="min-w-0 space-y-6 disabled:opacity-70">
             <div className="grid gap-4 sm:grid-cols-2">
               <VehicleMakeModelPicker className="sm:col-span-2" make={make} model={model} onMakeChange={setMake} onModelChange={setModel} />
               <label className="text-sm font-semibold text-zinc-200">Année *<input className={field} required type="number" min={1950} max={new Date().getFullYear()+2} value={year} onChange={e=>setYear(e.target.value)} placeholder="2014"/></label>
@@ -184,9 +223,10 @@ export default function AddVehiclePage() {
               </div>
             )}
             <p className="flex items-start gap-2 text-xs leading-6 text-zinc-400"><ShieldAlert className="mt-1 h-4 w-4 shrink-0 text-orange-400"/> Aucune base de VIN marocain ou catalogue OEM sous licence n’est encore connectée. Les caractéristiques et compatibilités restent déclaratives, jamais certifiées automatiquement.</p>
+            </fieldset>
             {error && <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200">{error}</p>}
             <button type="submit" disabled={saving||authLoading} className="flex w-full items-center justify-center gap-2 rounded-xl bg-orange-500 px-5 py-4 text-sm font-black text-black hover:bg-orange-400 disabled:opacity-40">
-              {saving ? 'Enregistrement…' : 'Enregistrer ma voiture'}<ArrowRight className="h-4 w-4"/>
+              {saving ? 'Enregistrement…' : retryPending ? 'Vérifier et réessayer' : 'Enregistrer ma voiture'}<ArrowRight className="h-4 w-4"/>
             </button>
           </form>
         </>
