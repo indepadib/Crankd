@@ -92,6 +92,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const [recovering, setRecovering] = useState(false);
     const router = useRouter();
     const recoveryInFlight = useRef<Promise<void> | null>(null);
+    const signOutInFlight = useRef(false);
     const profileSyncUser = useRef<string | null>(null);
     const hadUserSession = useRef(false);
     const rejectedByServer = useRef(false);
@@ -105,6 +106,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }, []);
 
     const retryAuth = useCallback(async () => {
+        if (signOutInFlight.current) return;
         if (recoveryInFlight.current) return recoveryInFlight.current;
 
         const task = (async () => {
@@ -113,6 +115,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 const { data, error } = await supabase.auth.getSession();
                 if (error) throw error;
 
+                if (signOutInFlight.current) return;
                 let fresh = data.session;
                 if (requiresRefresh(fresh) || rejectedByServer.current) {
                     // A single explicit refresh also covers inactive tabs which resumed after expiry.
@@ -122,10 +125,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 }
                 if (requiresRefresh(fresh)) throw new Error('La session ne peut pas être renouvelée.');
 
+                if (signOutInFlight.current) return;
                 rejectedByServer.current = false;
                 syncState(fresh);
                 setAuthError(!fresh && hadUserSession.current ? 'Ta session a expiré. Reconnecte-toi pour continuer.' : null);
             } catch (cause) {
+                if (signOutInFlight.current) return;
                 console.warn('[Auth] Session renewal failed:', cause);
                 // Do not revoke tokens on a transient network/Auth service outage.
                 // Do not claim the user is authenticated while their JWT is expired.
@@ -161,7 +166,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         };
 
         const { data: { subscription } } = supabase.auth.onAuthStateChange((event, nextSession) => {
-            if (!mounted) return;
+            if (!mounted || (signOutInFlight.current && event !== 'SIGNED_OUT')) return;
             if (event === 'SIGNED_OUT') {
                 profileSyncUser.current = null;
                 hadUserSession.current = false;
@@ -220,16 +225,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }, [retryAuth, syncState]);
 
     const signOut = async () => {
+        if (signOutInFlight.current) return;
+        signOutInFlight.current = true;
+        setAuthError(null);
         try {
-            await supabase.auth.signOut({ scope: 'local' });
-        } catch (cause) {
-            console.warn('[Auth] Sign out failed:', cause);
-        } finally {
+            // Let an already started renewal finish before invalidating its session.
+            await recoveryInFlight.current;
+            const { error } = await supabase.auth.signOut({ scope: 'local' });
+            if (error) throw error;
             syncState(null);
             profileSyncUser.current = null;
             hadUserSession.current = false;
             rejectedByServer.current = false;
-            router.push('/login');
+            setAuthError(null);
+            router.replace('/login');
+        } catch {
+            // Do not simulate logout by clearing React state while a stored session may remain.
+            setAuthError('La déconnexion n’a pas été confirmée. Réessaie avant de quitter cet appareil.');
+        } finally {
+            signOutInFlight.current = false;
         }
     };
 
