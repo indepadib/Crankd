@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Post } from '@/types';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthProvider';
@@ -12,9 +12,16 @@ export function useFeed(userId?: string) {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [unpublishedCount, setUnpublishedCount] = useState(0);
+    const requestSequence = useRef(0);
+    const scope = userId || 'guest';
+    const [loadedScope, setLoadedScope] = useState<string | null>(null);
 
     const fetchFeed = useCallback(async () => {
+        const request = ++requestSequence.current;
         if (authLoading || recovering) return;
+        setLoadedScope(scope);
+        setPosts([]);
+        setUnpublishedCount(0);
         if (authError) {
             setPosts([]);
             setError('La connexion a expiré. Reconnecte-toi avant de consulter le fil.');
@@ -56,18 +63,23 @@ export function useFeed(userId?: string) {
                 p_limit: 20,
                 p_offset: 0,
             });
+            if (request !== requestSequence.current) return;
             if (queryError) throw queryError;
             setPosts(Array.isArray(data) ? (data as Post[]) : []);
-        } catch (cause) {
-            console.warn('[VROOQ Feed] Shared feed could not be loaded:', cause);
+        } catch {
+            if (request !== requestSequence.current) return;
+            console.warn('[VROOQ Feed] Shared feed could not be loaded');
             setPosts([]);
             setError('Le fil des publications est momentanément indisponible. Réessaie dans un instant.');
         } finally {
-            setLoading(false);
+            if (request === requestSequence.current) setLoading(false);
         }
-    }, [userId, authLoading, recovering, authError, session?.access_token]);
+    }, [userId, scope, authLoading, recovering, authError, session?.access_token]);
 
-    useEffect(() => { void fetchFeed(); }, [fetchFeed]);
+    useEffect(() => {
+        void fetchFeed();
+        return () => { ++requestSequence.current; };
+    }, [fetchFeed]);
 
     const logView = useCallback(async (postId: string, durationSeconds: number) => {
         if (!userId || !Number.isFinite(durationSeconds) || durationSeconds < 1 || postId.startsWith('local-')) return;
@@ -84,5 +96,13 @@ export function useFeed(userId?: string) {
         }
     }, [userId]);
 
-    return { posts, loading, error, unpublishedCount, logView, refresh: fetchFeed };
+    const scopeReady = loadedScope === scope && !authLoading && !recovering;
+    return {
+        posts: scopeReady && !authError ? posts : [],
+        loading: !scopeReady || loading,
+        error: scopeReady ? error : null,
+        unpublishedCount: scopeReady ? unpublishedCount : 0,
+        logView,
+        refresh: fetchFeed,
+    };
 }
