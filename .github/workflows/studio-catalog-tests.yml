@@ -1,0 +1,22 @@
+name: VROOQ Studio / asset and fitment gates
+on:
+  pull_request:
+    paths:
+      - 'web/lib/studio-catalog.ts'
+      - 'web/tests/studio-catalog.test.mjs'
+      - '.github/workflows/studio-catalog-tests.yml'
+permissions:
+  contents: read
+concurrency:
+  group: studio-catalog-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  catalog-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test web/tests/studio-catalog.test.mjs
