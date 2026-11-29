@@ -7,6 +7,7 @@ import { Settings, Save, ArrowLeft, Shield, Bell, ToggleLeft, ToggleRight, Check
 import { useAuth } from '@/context/AuthProvider';
 import { supabase } from '@/lib/supabase';
 import { ImageUpload } from '@/components/ui/ImageUpload';
+import {AccountIdentityPanel} from '@/components/AccountIdentityPanel';
 
 export default function SettingsPage() {
     const router = useRouter();
@@ -398,6 +399,7 @@ export default function SettingsPage() {
 
                 {/* RIGHT COLUMN: Real-Time Preview (lg:col-span-5) */}
                 <div className="lg:col-span-5 space-y-4 lg:sticky lg:top-8">
+                    {user&&<AccountIdentityPanel key={user.id} accountId={user.id}/>}
                     <div className="flex items-center gap-2 mb-2 text-zinc-500">
                         <Eye className="h-4 w-4" />
                         <span className="text-[10px] font-bold font-mono uppercase tracking-wider">Live Profile Card Preview</span>
