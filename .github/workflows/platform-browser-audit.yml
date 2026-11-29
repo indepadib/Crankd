@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   smoke:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 18
     env:
       PLAYWRIGHT_HOME: ${{ github.workspace }}/.qa-tools
