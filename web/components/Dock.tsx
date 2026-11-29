@@ -14,16 +14,16 @@ export function Dock() {
             <div className="absolute inset-0 bg-carbon/80 backdrop-blur-xl border-t border-white/5" />
 
             <div className="relative flex items-center justify-around px-4 py-2 pb-safe">
-                <DockItem href="/feed" icon={Compass} label="Fil" isActive={pathname === '/feed'} />
-                <DockItem href="/garage" icon={Car} label="Garage" isActive={pathname === '/garage'} />
+                <DockItem href="/feed" icon={Compass} label="Fil" isActive={(pathname === '/feed' || pathname.startsWith('/feed/'))} />
+                <DockItem href="/garage" icon={Car} label="Garage" isActive={(pathname === '/garage' || pathname.startsWith('/garage/'))} />
 
                 {/* Central action opens explicit options instead of a generic form. */}
                 <div className="relative -top-5">
                     <QuickCreateMenu />
                 </div>
 
-                <DockItem href="/marketplace" icon={ShoppingBag} label="Marché" isActive={pathname.startsWith('/marketplace')} />
-                <DockItem href="/profile" icon={User} label="Profil" isActive={pathname === '/profile'} />
+                <DockItem href="/marketplace" icon={ShoppingBag} label="Marché" isActive={(pathname === '/marketplace' || pathname.startsWith('/marketplace/'))} />
+                <DockItem href="/profile" icon={User} label="Profil" isActive={(pathname === '/profile' || pathname.startsWith('/profile/') || pathname === '/settings' || pathname.startsWith('/settings/') || pathname === '/start')} />
             </div>
         </div>
     );
@@ -43,9 +43,10 @@ function DockItem({
     return (
         <Link
             href={href}
-            className={`flex flex-col items-center gap-1 px-3 py-2 rounded-xl transition-all duration-200 ${isActive ? 'text-white' : 'text-text-muted hover:text-text-dim'}`}
+            aria-current={isActive ? "page" : undefined}
+            className={`relative min-w-11 flex flex-col items-center gap-1 px-2 sm:px-3 py-2 rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-signal-orange transition-all duration-200 ${isActive ? 'text-white' : 'text-text-muted hover:text-text-dim'}`}
         >
-            <Icon className={`h-6 w-6 ${isActive ? 'fill-white' : ''}`} strokeWidth={isActive ? 2 : 1.8} />
+            <Icon className={`h-6 w-6 ${isActive ? 'text-signal-orange' : ''}`} strokeWidth={isActive ? 2 : 1.8} />
             <span className={`text-[9px] font-bold uppercase tracking-wider ${isActive ? 'text-white' : 'text-text-muted'}`}>
                 {label}
             </span>
