@@ -17,7 +17,19 @@ export function meshFor(b:Build):Face[]{
  const f:Face[]=[];const add=(v:Vec[],color:string)=>f.push({v,color});
  // Closed faceted body shell and tapered upper cabin.
  const section=(x:number,y0:number,y1:number,width:number,topWidth:number):Vec[]=>[[x,y0,-width*.85],[x,y0,width*.85],[x,y1-.16,width],[x,y1,topWidth],[x,y1,-topWidth],[x,y1-.16,-width]];
- const rings=[section(-2.18,.42,.86,.73,.65),section(-1.75,.38,1.02,.86,.75),section(-.9,.38,1.08,.89,.77),section(.9,.38,1.08,.89,.77),section(1.78,.4,1.03,.86,.75),section(2.12,.46,.88,.73,.64)];
+ const profiles=[[-2.18,.42,.86,.73,.65],[-1.75,.38,1.02,.86,.75],[-.9,.38,1.08,.89,.77],[.9,.38,1.08,.89,.77],[1.78,.4,1.03,.86,.75],[2.12,.46,.88,.73,.64]];
+ // Subdivide the shell at the wheel arches. The clearance is visual, not an engineering dimension.
+ const positions=[...new Set([...profiles.map(p=>p[0]),...[-1.33,1.33].flatMap(cx=>Array.from({length:13},(_,i)=>cx+(i-6)*.08))])].sort((a,b)=>a-b);
+ const rings=positions.map(x=>{
+  const upper=profiles.findIndex(p=>p[0]>=x);
+  if(upper<=0){const p=profiles[0];return section(p[0],p[1],p[2],p[3],p[4]);}
+  const a=profiles[upper-1],b=profiles[upper],t=(x-a[0])/(b[0]-a[0]);
+  const values=a.slice(1).map((v,i)=>v+(b[i+1]-v)*t);
+  const distance=Math.min(Math.abs(x+1.33),Math.abs(x-1.33));
+  const clearance=distance<.46?.44+Math.sqrt(.46*.46-distance*distance):0;
+  const lower=Math.min(values[1]-.18,Math.max(values[0],clearance));
+  return section(x,lower,values[1],values[2],values[3]);
+ });
  for(let i=0;i<rings.length-1;i++)for(let j=0;j<6;j++)add([rings[i][j],rings[i][(j+1)%6],rings[i+1][(j+1)%6],rings[i+1][j]],j===0?'#262a30':color);
  add(rings[0],color);add(rings[rings.length-1],color);
  const cabin=[[-.98,1.06,.76],[-.42,1.63,.57],[.85,1.64,.58],[1.55,1.06,.76]];
@@ -59,8 +71,8 @@ export function meshFor(b:Build):Face[]{
  }
  return f;
 }
-export function projectMesh(faces:Face[],yaw:number,zoom:number){
- const a=yaw*Math.PI/180,el=.36;
+export function projectMesh(faces:Face[],yaw:number,zoom:number,elevation=21){
+ const a=yaw*Math.PI/180,el=elevation*Math.PI/180;
  const rotate=([x,y,z]:Vec):Vec=>{const u=x*Math.cos(a)-z*Math.sin(a),w=x*Math.sin(a)+z*Math.cos(a);return [u,(y-.8)*Math.cos(el)-w*Math.sin(el),(y-.8)*Math.sin(el)+w*Math.cos(el)];};
  const shade=(color:string,k:number)=>{const rgb=parseInt(color.slice(1),16);return 'rgb('+[rgb>>16&255,rgb>>8&255,rgb&255].map(v=>Math.round(Math.min(255,v*k))).join(',')+')';};
  return faces.map((face,i)=>{
