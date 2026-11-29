@@ -5,6 +5,8 @@ on:
       - 'web/scripts/import-studio-pilot.mjs'
       - 'web/lib/studio-embedded-buffers.mjs'
       - 'web/lib/studio-native-assembly.mjs'
+      - 'web/lib/studio-asset-inventory.mjs'
+      - 'web/tests/studio-asset-inventory.test.mjs'
       - 'web/tests/studio-native-assembly.test.mjs'
       - 'web/tests/studio-embedded-buffers.test.mjs'
       - '.github/workflows/studio-pilot-import.yml'
@@ -22,7 +24,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: node --test web/tests/studio-embedded-buffers.test.mjs
+      - run: node --test web/tests/studio-embedded-buffers.test.mjs web/tests/studio-asset-inventory.test.mjs
       - name: Install locked application dependencies for native Three.js tests
         working-directory: web
         run: npm ci --ignore-scripts --no-audit --no-fund

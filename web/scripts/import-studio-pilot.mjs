@@ -1,6 +1,7 @@
 import {mkdir,writeFile,readFile,rm} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {embeddedStudioBuffers} from '../lib/studio-embedded-buffers.mjs';
+import {inspectStudioHierarchy} from '../lib/studio-asset-inventory.mjs';
 const source='https://raw.githubusercontent.com/lukaizj/car-mod-saas/2a4cbf3b06769d7dff84bfdd3d1f445ef672be1a/public/models/bmw-m4.web.glb';
 const hash='1a072ff0aee180b1c13d60c0ae47c93e7c151240c532b60101449a651531b3e1';
 const size=3886832;
@@ -24,8 +25,9 @@ if(bytes.readUInt32LE(16)!==0x4e4f534a||20+length>bytes.length)throw Error('Inva
 const model=JSON.parse(bytes.subarray(20,20+length).toString('utf8'));
 if(!embeddedStudioBuffers(model))throw Error('Unsupported buffer/image structure: '+JSON.stringify({buffers:(model.buffers??[]).map(b=>({hasUri:b.uri!==undefined,byteLength:b.byteLength,extensions:Object.keys(b.extensions??{})})),images:(model.images??[]).map(i=>({hasUri:i.uri!==undefined,hasBufferView:i.bufferView!==undefined,mimeType:i.mimeType})),extensions:model.extensionsUsed??[]}));
 console.log('BMW M4 actual GLB imported and SHA-256 verified',bytes.length,'bytes; materials:',JSON.stringify((model.materials??[]).map(m=>m.name)));console.log('Extensions:',JSON.stringify(model.extensionsUsed??[]));
+const inventory=inspectStudioHierarchy(model);console.log('Verified binary inventory:',JSON.stringify({nodes:inventory.nodeCount,meshNodes:inventory.meshNodeCount,triangleInstances:inventory.triangleInstances,warnings:inventory.warnings.length}));
 
-await writeFile(manifest,JSON.stringify({available:true,bytes:bytes.length,sha256:hash,materials:(model.materials??[]).map(m=>m.name??''),nodes:(model.nodes??[]).map(n=>n.name??''),extensions:model.extensionsUsed??[]},null,2));
+await writeFile(manifest,JSON.stringify({available:true,bytes:bytes.length,sha256:hash,materials:(model.materials??[]).map(m=>m.name??''),nodes:(model.nodes??[]).map(n=>n.name??''),extensions:model.extensionsUsed??[],inventorySummary:{nodes:inventory.nodeCount,meshNodes:inventory.meshNodeCount,triangleInstances:inventory.triangleInstances}},null,2));
 }catch(e){
  console.error('BMW asset import failed:',e instanceof Error?e.message:String(e));
  await rm(file,{force:true});
