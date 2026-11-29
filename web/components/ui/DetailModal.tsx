@@ -79,22 +79,20 @@ export function DetailModal({ isOpen, onClose, type, data, onActionSuccess }: De
         }
     }
 
-    // Load comments and RSVPs
+    // Load comments for the current post only.
     useEffect(() => {
-        if (!isOpen || !data?.id) return;
-
-        // Reset state
+        setComments([]);
         setCommentText('');
-
-
+        setCommentError('');
+        if (!isOpen || !data?.id || type !== 'post') return;
+        let cancelled = false;
         const loadComments = async () => {
-            setCommentError('');
-            if (type !== 'post') {setComments([]);return;}
             try {
                 const { data: dbData, error } = await supabase.from('post_comments')
                     .select('id,author_username,comment_text,created_at')
                     .eq('post_id', data.id)
                     .order('created_at', { ascending: false });
+                if (cancelled) return;
                 if (error) throw error;
                 setComments((dbData || []).map(c => ({
                     id: c.id,
@@ -103,18 +101,25 @@ export function DetailModal({ isOpen, onClose, type, data, onActionSuccess }: De
                     created_at: c.created_at,
                 })));
             } catch {
-                setComments([]);
-                setCommentError('Les commentaires ne sont pas disponibles actuellement.');
+                if (!cancelled) {
+                    setComments([]);
+                    setCommentError('Les commentaires ne sont pas disponibles actuellement.');
+                }
             }
         };
-        loadComments();
-
-    }, [isOpen, data, type, user]);
+        void loadComments();
+        return () => { cancelled = true; };
+    }, [isOpen, data?.id, type, user?.id]);
 
     const handleSendComment = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!commentText.trim() || !data?.id || type !== 'post' || !user) {
             setCommentError('Connecte-toi pour publier un commentaire.');
+            return;
+        }
+        if (isSubmittingComment) return;
+        if (commentText.trim().length > 2000) {
+            setCommentError('Le commentaire ne doit pas dépasser 2 000 caractères.');
             return;
         }
         setIsSubmittingComment(true);
@@ -421,6 +426,8 @@ export function DetailModal({ isOpen, onClose, type, data, onActionSuccess }: De
                                     value={commentText}
                                     onChange={e => setCommentText(e.target.value)}
                                     placeholder="Écris un commentaire…"
+                                    aria-label="Ton commentaire"
+                                    maxLength={2000}
                                     className="flex-1 px-4 py-3 bg-white/2 border border-white/10 rounded-xl text-white placeholder-text-muted text-sm focus:outline-none focus:border-signal-orange/40 transition-all font-semibold"
                                     required
                                 />
