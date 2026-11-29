@@ -6,7 +6,7 @@ const MAX_TRIANGLES=16000;
 type View={buffer:number;byteOffset?:number;byteLength:number;byteStride?:number};
 type Accessor={bufferView:number;byteOffset?:number;componentType:number;type:string;count:number;normalized?:boolean;sparse?:unknown};
 type Primitive={attributes:{POSITION?:number};indices?:number;material?:number;mode?:number;targets?:unknown};
-type Node={mesh?:number;children?:number[];matrix?:number[];translation?:number[];rotation?:number[];scale?:number[];skin?:unknown};
+type Node={name?:string;mesh?:number;children?:number[];matrix?:number[];translation?:number[];rotation?:number[];scale?:number[];skin?:unknown};
 type Material={pbrMetallicRoughness?:{baseColorFactor?:number[];baseColorTexture?:unknown};normalTexture?:unknown;occlusionTexture?:unknown;emissiveTexture?:unknown;alphaMode?:string;extensions?:unknown};
 type Doc={asset:{version:string};buffers:{byteLength:number;uri?:string}[];bufferViews:View[];accessors:Accessor[];nodes:Node[];meshes:{primitives:Primitive[]}[];scenes:{nodes:number[]}[];scene?:number;materials?:Material[];images?:unknown[];textures?:unknown[];extensionsUsed?:unknown[];extensionsRequired?:unknown[];animations?:unknown[];skins?:unknown[]};
 const requireCondition=(ok:unknown,msg:string)=>{if(!ok)throw Error(msg);};
@@ -30,7 +30,9 @@ function materialColor(m?:Material){
  return '#'+rgba.slice(0,3).map(x=>Math.round(Math.pow(x,1/2.2)*255).toString(16).padStart(2,'0')).join('');
 }
 // Intentionally narrow static, untextured, opaque triangle subset; not general glTF support.
-export function decodeStudioGlb(bytes:ArrayBuffer):Face[]{
+export function decodeStudioGlb(bytes:ArrayBuffer,excludeNodes:readonly string[]=[]):Face[]{
+ requireCondition(new Set(excludeNodes).size===excludeNodes.length&&excludeNodes.every(n=>typeof n==='string'&&n.trim()),'Invalid replacement nodes');
+ const excluded=new Set(excludeNodes),found=new Set<string>(),removedGeometry=new Set<string>();
  const d=new DataView(bytes),size=bytes.byteLength;
  requireCondition(size>=28&&size<=MAX_GLB_BYTES&&d.getUint32(0,true)===0x46546c67&&d.getUint32(4,true)===2&&d.getUint32(8,true)===size,'Invalid GLB header');
  const jsonLength=d.getUint32(12,true),binStart=20+jsonLength+8;
@@ -50,9 +52,11 @@ export function decodeStudioGlb(bytes:ArrayBuffer):Face[]{
   return {count:a.count,read};
  }
  const result:Face[]=[];const visited=new Set<number>();
- function walk(index:number,parent:number[]){
+ function walk(index:number,parent:number[],hiddenBy:string|null=null){
   requireCondition(uint(index)&&index<doc.nodes.length&&!visited.has(index),'Invalid or repeated node');
   visited.add(index);const node=doc.nodes[index];requireCondition(node&&!node.skin,'Unsupported node');const matrix=multiply(parent,local(node));
+  let hidden=hiddenBy;
+  if(node.name&&excluded.has(node.name)){requireCondition(!found.has(node.name)&&!hiddenBy,'Ambiguous or nested replacement node');found.add(node.name);hidden=node.name;}
   if(node.mesh!==undefined){
    requireCondition(uint(node.mesh)&&node.mesh<doc.meshes.length,'Invalid mesh');const mesh=doc.meshes[node.mesh];
    requireCondition(Array.isArray(mesh.primitives)&&mesh.primitives.length<=32,'Primitive limit');
@@ -60,7 +64,9 @@ export function decodeStudioGlb(bytes:ArrayBuffer):Face[]{
     requireCondition((primitive.mode??4)===4&&primitive.targets===undefined&&primitive.attributes?.POSITION!==undefined,'Expected static triangles');
     const p=accessor(primitive.attributes.POSITION!, 'VEC3',3,[5126]);
     const indices=primitive.indices===undefined?null:accessor(primitive.indices,'SCALAR',1,[5121,5123,5125]);const count=indices?.count??p.count;
-    requireCondition(count%3===0&&result.length+count/3<=MAX_TRIANGLES,'Triangle budget exceeded');
+    requireCondition(count%3===0&&count/3<=MAX_TRIANGLES,'Triangle budget exceeded');
+    if(hidden){removedGeometry.add(hidden);continue;}
+    requireCondition(result.length+count/3<=MAX_TRIANGLES,'Triangle budget exceeded');
     if(primitive.material!==undefined)requireCondition(uint(primitive.material)&&primitive.material<(doc.materials?.length??0),'Invalid material');
     const color=materialColor(primitive.material===undefined?undefined:doc.materials?.[primitive.material]);
     for(let i=0;i<count;i+=3){
@@ -69,22 +75,23 @@ export function decodeStudioGlb(bytes:ArrayBuffer):Face[]{
     }
    }
   }
-  for(const child of node.children??[])walk(child,matrix);
+  for(const child of node.children??[])walk(child,matrix,hidden);
  }
  const scene=doc.scenes?.[doc.scene??0];requireCondition(Array.isArray(scene?.nodes)&&scene.nodes.length>0,'Missing active scene');for(const index of scene.nodes)walk(index,identity());
+ requireCondition(excludeNodes.every(n=>found.has(n)&&removedGeometry.has(n)),'Replacement node missing or has no geometry');
  requireCondition(result.length>0,'Empty geometry');
  return result;
 }
 // Fit camera only; geometry is not altered for technical compatibility assessments.
 // glTF Y-up + Z-longitudinal convention is a reviewed intake requirement.
-export function fitStudioCamera(faces:Face[]):Face[]{
+export function fitStudioCamera(faces:Face[],reference:Face[]=faces):Face[]{
  const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
- for(const f of faces)for(const p of f.v)for(let k=0;k<3;k++){lo[k]=Math.min(lo[k],p[k]);hi[k]=Math.max(hi[k],p[k]);}
+ for(const f of reference)for(const p of f.v)for(let k=0;k<3;k++){lo[k]=Math.min(lo[k],p[k]);hi[k]=Math.max(hi[k],p[k]);}
  const span=Math.max(...hi.map((x,i)=>x-lo[i]));requireCondition(Number.isFinite(span)&&span>0,'Invalid geometry extent');
  const scale=4.3/span,cx=(lo[0]+hi[0])/2,cz=(lo[2]+hi[2])/2;
  return faces.map(f=>({color:f.color,v:f.v.map(([x,y,z]):Vec=>[(z-cz)*scale,(y-lo[1])*scale,(cx-x)*scale])}));
 }
-export async function loadReviewedGlb(asset:AssetRef,signal:AbortSignal):Promise<Face[]>{
+export async function loadReviewedGlbBytes(asset:AssetRef,signal:AbortSignal):Promise<ArrayBuffer>{
  requireCondition(/^\/studio-assets\/[a-zA-Z0-9_./-]+\.glb$/.test(asset.path)&&!asset.path.includes('..')&&/^[a-f0-9]{64}$/i.test(asset.sha256),'Invalid registered asset');
  const response=await fetch(asset.path,{signal,redirect:'error',credentials:'same-origin'});
  requireCondition(response.ok&&!!response.body,'Asset unavailable');
@@ -95,5 +102,7 @@ export async function loadReviewedGlb(asset:AssetRef,signal:AbortSignal):Promise
  const bytes=new Uint8Array(total);let offset=0;for(const part of parts){bytes.set(part,offset);offset+=part.length;}
  const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
  requireCondition(digest===asset.sha256.toLowerCase(),'Asset integrity mismatch');
- return fitStudioCamera(decodeStudioGlb(bytes.buffer));
+ return bytes.buffer;
 }
+
+export async function loadReviewedGlb(asset:AssetRef,signal:AbortSignal):Promise<Face[]>{return fitStudioCamera(decodeStudioGlb(await loadReviewedGlbBytes(asset,signal)));}
