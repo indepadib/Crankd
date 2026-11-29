@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {parseWheelSpecs,wheelSummary} from '../lib/wheel-specs.ts';
+const fixture={wheel_kind:'rim',wheel_package:'set4',wheel_diameter_in:'17',wheel_width_in:'7.5',wheel_bolt_count:'5',wheel_pcd_mm:'114.3',wheel_offset_mm:'0',wheel_center_bore_mm:'60.1'};
+const parse=(p={})=>parseWheelSpecs(k=>({...fixture,...p})[k]??'');
+test('parses complete seller declaration, including zero ET',()=>{assert.equal(parse().wheel_offset_mm,0);assert.equal(parse().wheel_pcd_mm,114.3);assert.equal(parse().wheel_package,'set4');});
+test('rejects missing numeric input rather than interpreting empty as zero',()=>assert.throws(()=>parse({wheel_offset_mm:''}),/Déport/));
+test('rejects fractional bolt counts and out of range dimensions',()=>{assert.throws(()=>parse({wheel_bolt_count:'4.5'}));assert.throws(()=>parse({wheel_width_in:'22'}));});
+test('rejects invalid sales unit and missing kind',()=>{assert.throws(()=>parse({wheel_package:'fake'}));assert.throws(()=>parse({wheel_kind:''}));});
+test('summary identifies the unit sold and returns null for missing dimensions',()=>{assert.match(wheelSummary(parse()),/4 roues/);assert.equal(wheelSummary({}),null);});

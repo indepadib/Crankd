@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'web/lib/studio-catalog.ts'
+      - 'web/lib/wheel-specs.ts'
+      - 'web/tests/wheel-specs.test.mjs'
       - 'web/lib/studio-mesh.ts'
       - 'web/lib/studio-triangulate.ts'
       - 'web/lib/studio-glb.ts'
@@ -29,5 +31,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: node --test web/tests/studio-catalog.test.mjs web/tests/studio-asset-inspect.test.mjs web/tests/studio-triangulate.test.mjs web/tests/studio-glb.test.mjs web/tests/studio-assembly.test.mjs
+      - run: node --test web/tests/studio-catalog.test.mjs web/tests/studio-asset-inspect.test.mjs web/tests/studio-triangulate.test.mjs web/tests/studio-glb.test.mjs web/tests/studio-assembly.test.mjs web/tests/wheel-specs.test.mjs
       - run: node web/scripts/studio-asset-check.mjs

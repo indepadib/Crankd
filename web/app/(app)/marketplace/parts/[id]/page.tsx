@@ -8,6 +8,7 @@ import { ArrowLeft, Box, Check, MapPin, Package, ShieldAlert, Store, Truck } fro
 import { useAuth } from '@/context/AuthProvider';
 import { supabase } from '@/lib/supabase';
 import { PartListing, moneyMAD, partCategoryLabel, partConditionLabel, readableError } from '@/lib/parts';
+import {wheelSummary} from '@/lib/wheel-specs';
 
 export default function PartDetailsPage() {
   const params = useParams<{ id: string }>();
@@ -128,6 +129,7 @@ export default function PartDetailsPage() {
               <p className="flex items-start gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-orange-400" /> Compatible (déclaré) : {part.compatible_make} {part.compatible_model}{part.compatible_year_from ? ' · ' + part.compatible_year_from : ''}{part.compatible_year_to ? '–' + part.compatible_year_to : ''}</p>
               {part.oem_reference && <p><strong className="text-white">Référence OEM :</strong> {part.oem_reference}</p>}
               {part.part_brand && <p><strong className="text-white">Marque :</strong> {part.part_brand}</p>}
+              {part.category==='roues'&&wheelSummary(part)&&<div className="rounded-xl border border-white/10 p-3"><p className="font-bold text-white">Dimensions déclarées</p><p className="mt-1 text-sm">{wheelSummary(part)}</p><p className="mt-1 text-xs text-amber-200">Non vérifiées. Confirmez le montage et le contenu du lot auprès du vendeur.</p></div>}
               <p className="flex items-center gap-2"><MapPin className="h-4 w-4 text-orange-400" /> {part.city}</p>
               <p className="flex items-center gap-2"><Package className="h-4 w-4 text-orange-400" /> {part.quantity > 0 ? part.quantity + ' disponible(s)' : 'Stock épuisé'}</p>
             </div>

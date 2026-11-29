@@ -17,7 +17,9 @@ export const PART_CONDITIONS = [
   { value: 'a_reparer', label: 'À réparer' },
 ] as const;
 
-export interface PartListing {
+import type {WheelSpecs} from './wheel-specs';
+
+export interface PartListing extends Partial<WheelSpecs> {
   id: string;
   seller_id: string;
   title: string;

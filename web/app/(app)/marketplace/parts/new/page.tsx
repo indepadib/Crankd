@@ -1,6 +1,7 @@
 'use client';
 
 import { FormEvent, useEffect, useState } from 'react';
+import {WHEEL_FIELDS,parseWheelSpecs,type WheelSpecs} from '@/lib/wheel-specs';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, Camera, CheckCircle2, Info, Loader2, ShieldCheck } from 'lucide-react';
@@ -13,6 +14,8 @@ export default function NewPartListingPage() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
   const [photos, setPhotos] = useState<File[]>([]);
+  const [category,setCategory]=useState('');
+  const [declareWheel,setDeclareWheel]=useState(false);
   const [compatibleMake,setCompatibleMake] = useState('');
   const [compatibleModel,setCompatibleModel] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -69,6 +72,8 @@ export default function NewPartListingPage() {
     }
     if (yearFrom && yearTo && yearFrom > yearTo) { setError('La plage des années de compatibilité est inversée.'); return; }
 
+    let wheelSpecs:WheelSpecs|undefined;
+    if(read('category')==='roues'&&declareWheel){try{wheelSpecs=parseWheelSpecs(read);}catch(caught){setError(readableError(caught));return;}}
     setSubmitting(true);
     const uploadedPaths: string[] = [];
     try {
@@ -88,6 +93,7 @@ export default function NewPartListingPage() {
       }
 
       const { data, error: insertError } = await supabase.from('part_listings').insert({
+        ...wheelSpecs,
         seller_id: user.id,
         title: read('title'),
         description: read('description'),
@@ -154,7 +160,7 @@ export default function NewPartListingPage() {
             <h2 className="text-lg font-bold text-white">01 · La pièce</h2>
             <label className={label}>Nom de la pièce *<input required name="title" minLength={8} maxLength={140} className={field} placeholder="Ex. Alternateur d’origine Toyota Auris 1.4 D-4D" /></label>
             <div className="grid gap-5 sm:grid-cols-2">
-              <label className={label}>Catégorie *<select required name="category" className={field} defaultValue=""><option value="" disabled>Sélectionner</option>{PART_CATEGORIES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
+              <label className={label}>Catégorie *<select required name="category" className={field} value={category} onChange={e=>{setCategory(e.target.value);setDeclareWheel(false);}}><option value="" disabled>Sélectionner</option>{PART_CATEGORIES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
               <label className={label}>État *<select required name="part_condition" className={field} defaultValue=""><option value="" disabled>Sélectionner</option>{PART_CONDITIONS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
               <label className={label}>Marque de la pièce<input name="part_brand" maxLength={100} className={field} placeholder="Bosch, Valeo, OEM…" /></label>
               <label className={label}>Référence OEM<input name="oem_reference" maxLength={100} className={field} placeholder="Numéro gravé sur la pièce" /></label>
@@ -184,6 +190,7 @@ export default function NewPartListingPage() {
             </div>
             <p className="flex items-start gap-2 text-xs leading-5 text-amber-200/80"><Info className="mt-0.5 h-4 w-4 shrink-0" />La compatibilité est déclarée par le vendeur. Aucun contrôle OEM officiel n’est encore connecté. Les acheteurs doivent confirmer la référence de la pièce auprès du vendeur avant toute transaction.</p>
           </section>
+          {category==='roues'&&<section className="space-y-4 rounded-3xl border border-orange-500/20 bg-[#1a1b1d] p-6"><h2 className="text-lg font-bold text-white">Fiche technique · Jantes et roues</h2><p className="text-xs text-zinc-400">Pour les jantes ou roues complètes. Les dimensions doivent provenir de la référence fabricant ou du marquage de la pièce, pas d’une estimation.</p><label className="flex min-h-11 items-center gap-3 text-sm text-white"><input type="checkbox" checked={declareWheel} onChange={e=>setDeclareWheel(e.target.checked)} className="accent-orange-500"/> Renseigner la fiche technique</label>{declareWheel&&<><div className="grid gap-4 sm:grid-cols-2"><label className={label}>Type de produit<select required name="wheel_kind" className={field} defaultValue=""><option value="">Choisir</option><option value="rim">Jante seule</option><option value="complete">Roue complète</option></select></label><label className={label}>Le prix affiché comprend<select required name="wheel_package" className={field} defaultValue=""><option value="">Choisir</option><option value="single">1 jante / roue</option><option value="pair">2 jantes / roues</option><option value="set4">4 jantes / roues</option></select></label>{WHEEL_FIELDS.map(f=><label key={f.name} className={label}>{f.label}<input required type="number" name={f.name} min={f.min} max={f.max} step={f.step} className={field}/></label>)}</div><p className="text-xs text-amber-200">Déclaration vendeur non vérifiée. Le contrôle de plage ne certifie ni montage, ni dégagement, ni conformité. Le stock compte les unités de vente (lot ou pièce) indiquées ci-dessus.</p></>}</section>}
           <section className="space-y-5 rounded-3xl border border-white/10 bg-[#1a1b1d] p-6">
             <h2 className="flex items-center gap-2 text-lg font-bold text-white"><Camera className="h-5 w-5 text-orange-400" /> 03 · Photos de la pièce</h2>
             <label className="flex cursor-pointer flex-col items-center gap-3 rounded-2xl border border-dashed border-white/20 bg-white/[0.03] p-8 text-center hover:border-orange-400/70">
