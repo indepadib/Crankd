@@ -685,7 +685,7 @@ export function Feed() {
     const [layoutType, setLayoutType] = useState<'social' | 'grid'>('social');
     const [activeTag, setActiveTag] = useState<string | null>(null);
     const { user, loading: authLoading } = useAuth();
-    const { posts, loading, error, unpublishedCount, logView } = useFeed(user?.id);
+    const { posts, loading, error, unpublishedCount, logView, refresh } = useFeed(user?.id);
 
     // Modal states
     const [selectedItem, setSelectedItem] = useState<any>(null);
@@ -817,7 +817,7 @@ export function Feed() {
             {sharedPostStatus && <p role="status" className="mb-4 rounded-xl border border-white/10 p-4 text-sm text-white">{sharedPostStatus}</p>}
             {(error || unpublishedCount > 0) && (
                 <div role="status" className="mb-6 space-y-2 rounded-2xl border border-amber-500/25 bg-amber-500/10 p-4 text-sm leading-6 text-amber-100">
-                    {error && <p>{error}</p>}
+                    {error && <div className="flex flex-wrap items-center justify-between gap-3"><p>{error}</p><button type="button" onClick={() => void refresh()} disabled={loading} className="min-h-11 rounded-xl border border-amber-400/40 px-4 py-2 font-bold text-amber-100 hover:bg-amber-400/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-300 disabled:opacity-50">Réessayer</button></div>}
                     {unpublishedCount > 0 && (
                         <p>
                             {unpublishedCount} ancienne(s) publication(s) se trouvent uniquement sur cet appareil et n’ont jamais été mises en ligne.
@@ -839,14 +839,14 @@ export function Feed() {
                     )}>
                         {loading && filteredPosts.length === 0 ? (
                             <div className="col-span-full py-20 text-center text-white/50 font-mono uppercase tracking-widest animate-pulse">Chargement du fil…</div>
-                        ) : filteredPosts.length === 0 ? (
+                        ) : error && filteredPosts.length === 0 ? null : filteredPosts.length === 0 ? (
                             <div className="col-span-full rounded-3xl border border-white/10 bg-white/[0.03] px-6 py-14 text-center">
-                                <h2 className="text-xl font-black text-white">Pas encore de publications ici</h2>
+                                <h2 className="text-xl font-black text-white">{activeTag ? 'Aucune publication pour ce filtre' : 'Pas encore de publications ici'}</h2>
                                 <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-zinc-400">
-                                    Les publications réelles des membres apparaîtront dans ce fil. Partage ta voiture ou découvre les pièces disponibles.
+                                    {activeTag ? 'Essaie un autre sujet ou reviens à toutes les publications.' : 'Les publications réelles des membres apparaîtront dans ce fil. Partage ta voiture ou découvre les pièces disponibles.'}
                                 </p>
                                 <div className="mt-6 flex flex-wrap justify-center gap-3">
-                                    <Link href="/create?type=post" className="rounded-xl bg-orange-500 px-5 py-3 text-sm font-bold text-black">Créer une publication</Link>
+                                    {activeTag ? <button type="button" onClick={() => setActiveTag(null)} className="min-h-11 rounded-xl bg-orange-500 px-5 py-3 text-sm font-bold text-black">Voir toutes les publications</button> : <Link href="/create?type=post" className="rounded-xl bg-orange-500 px-5 py-3 text-sm font-bold text-black">Créer une publication</Link>}
                                     <Link href="/marketplace/parts" className="rounded-xl border border-white/20 px-5 py-3 text-sm font-bold text-white">Explorer les pièces</Link>
                                 </div>
                             </div>
