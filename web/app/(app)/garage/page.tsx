@@ -7,6 +7,7 @@ import { CalendarDays, CarFront, CheckCircle2, ClipboardList, Gauge, Plus, Refre
 import { useAuth } from '@/context/AuthProvider';
 import { supabase } from '@/lib/supabase';
 import { MAINTENANCE_RULES, maintenanceRule } from '@/lib/maintenance';
+import { CarPassport } from '@/components/CarPassport';
 
 type Vehicle = { id:string; make:string; model:string; year:number; image_url:string|null };
 type VehicleSpec = {
@@ -271,6 +272,7 @@ function GarageContent() {
                 </div>}
                 <p className="mt-4 flex items-start gap-2 text-xs leading-6 text-zinc-400"><ShieldCheck className="mt-1 h-4 w-4 shrink-0 text-orange-400"/> Ces informations proviennent de ta saisie, pas d’une vérification officielle. Les pièces ne sont pas automatiquement certifiées compatibles ; vérifie toujours leur référence OEM.</p>
               </section>
+              {!detailsLoading && !detailsError && <CarPassport key={selected.id} vehicle={selected} logs={logs.filter(log=>log.vehicle_id===selected.id)} />}
               <section className="space-y-4 rounded-3xl border border-white/10 bg-[#1b1c1e] p-5 sm:p-7">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div><h2 className="flex items-center gap-2 text-xl font-black text-white"><ClipboardList className="h-5 w-5 text-orange-400"/> Historique d’entretien</h2><p className="mt-1 text-xs text-zinc-400">Privé · saisi par le propriétaire · non certifié par VROOQ</p></div>
@@ -313,14 +315,14 @@ function GarageContent() {
                     <button disabled={savingLog} type="submit" className="w-full rounded-xl bg-orange-500 px-5 py-3.5 text-sm font-black text-black disabled:opacity-50">{savingLog?'Enregistrement…':'Enregistrer cet entretien'}</button>
                   </form>
                 )}
-                {logs.length===0?(
+                {detailsLoading?<p role="status" className="text-sm text-zinc-400">Chargement de l’historique…</p>:detailsError&&logs.length===0?<p className="text-sm text-amber-200">Historique non confirmé. Réessaie le chargement des détails.</p>:logs.length===0?(
                   <div className="rounded-xl border border-dashed border-white/10 p-6 text-center text-sm text-zinc-400"><Wrench className="mx-auto mb-3 h-6 w-6 text-zinc-500"/> Aucun entretien enregistré pour cette voiture.</div>
                 ):(
                   <div className="space-y-3">{logs.map(log=>(
                     <article key={log.id} className="flex flex-wrap items-start gap-4 rounded-2xl border border-white/10 bg-white/[0.025] p-4">
                       <span className="rounded-xl bg-orange-500/10 p-3 text-orange-400"><Wrench className="h-5 w-5"/></span>
                       <div className="min-w-[180px] flex-1"><h3 className="text-sm font-bold text-white">{log.title}</h3><p className="mt-1 flex items-center gap-1 text-xs text-zinc-400"><CalendarDays className="h-3.5 w-3.5"/>{new Date(log.occurred_at).toLocaleDateString('fr-MA')} · {log.service_type}</p>{log.description&&<p className="mt-2 text-xs leading-6 text-zinc-300">{log.description}</p>}</div>
-                      <div className="text-right text-xs text-zinc-400">{log.cost_amount!==null&&<p className="font-bold text-white">{money(Number(log.cost_amount),log.cost_currency||'USD')}</p>}{log.odometer_reading!==null&&<p className="mt-2 flex items-center justify-end gap-1"><Gauge className="h-3.5 w-3.5"/>{Number(log.odometer_reading).toLocaleString('fr-MA')} {log.odometer_unit||'unité inconnue'}</p>}{log.next_due_km!==null&&<p className="mt-1 text-orange-300">Échéance indiquée : {Number(log.next_due_km).toLocaleString('fr-MA')} km</p>}</div>
+                      <div className="text-right text-xs text-zinc-400">{log.cost_amount!==null&&<p className="font-bold text-white">{log.cost_currency?money(Number(log.cost_amount),log.cost_currency):Number(log.cost_amount).toLocaleString('fr-MA')+' (devise inconnue)'}</p>}{log.odometer_reading!==null&&<p className="mt-2 flex items-center justify-end gap-1"><Gauge className="h-3.5 w-3.5"/>{Number(log.odometer_reading).toLocaleString('fr-MA')} {log.odometer_unit||'unité inconnue'}</p>}{log.next_due_km!==null&&<p className="mt-1 text-orange-300">Échéance indiquée : {Number(log.next_due_km).toLocaleString('fr-MA')} km</p>}</div>
                     </article>
                   ))}<p className="text-[11px] leading-5 text-zinc-500">Les échéances proviennent de ta saisie, pas d’un calcul validé par le constructeur. Les anciennes données sans unité sont signalées comme telles.</p></div>
                 )}
