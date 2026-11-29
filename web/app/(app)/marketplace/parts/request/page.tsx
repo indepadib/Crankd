@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useEffect, useState, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, ArrowRight, ClipboardList, LockKeyhole, Search, ShieldCheck } from 'lucide-react';
@@ -14,6 +14,11 @@ type Spec={fuel_type:string|null;engine_code:string|null};
 const field='mt-2 w-full rounded-xl border border-white/15 bg-[#242528] px-4 py-3 text-sm text-white placeholder:text-zinc-500 focus:border-orange-500 focus:outline-none';
 
 export default function CreatePartRequestPage(){
+  const {user,loading,recovering}=useAuth();
+  if(loading||recovering)return <p role="status" className="py-16 text-center text-sm text-zinc-400">Chargement de la demande…</p>;
+  return <RequestContent key={user?.id||'guest'}/>;
+}
+function RequestContent(){
   const router=useRouter();
   const {user,session,loading:authLoading,authError}=useAuth();
   const [cars,setCars]=useState<Car[]>([]);
@@ -28,6 +33,9 @@ export default function CreatePartRequestPage(){
   const [city,setCity]=useState('');
   const [saving,setSaving]=useState(false);
   const [error,setError]=useState('');
+  const [specLoading,setSpecLoading]=useState(false);
+  const revision=useRef(0);
+  const [garageNotice,setGarageNotice]=useState('');
 
   useEffect(()=>{
     if(!user||!session?.access_token||authError)return;
@@ -41,33 +49,41 @@ export default function CreatePartRequestPage(){
       setCars((v.data||[]) as Car[]);
       setCity(details.data?.city||'');
       try{
-        const suggested=sessionStorage.getItem('vrooq-find-parts-vehicle');
+        const suggested=new URLSearchParams(window.location.search).get('vehicle')||sessionStorage.getItem('vrooq-find-parts-vehicle');
         const picked=(v.data||[]).find(c=>c.id===suggested);
         if(picked){
           setVehicleId(picked.id);setMake(picked.make);setModel(picked.model);setYear(String(picked.year));
           sessionStorage.removeItem('vrooq-find-parts-vehicle');
-          const {data:spec}=await supabase.from('vehicle_specs').select('fuel_type,engine_code').eq('vehicle_id',picked.id).maybeSingle();
-          if(mounted){setFuel(spec?.fuel_type||'');setEngineCode(spec?.engine_code||'');}
-        }
+          const seq=++revision.current;setSpecLoading(true);
+          try {const {data:spec,error:specError}=await supabase.from('vehicle_specs').select('fuel_type,engine_code').eq('vehicle_id',picked.id).eq('owner_id',user.id).maybeSingle();
+          if(mounted&&seq===revision.current){if(specError)setGarageNotice('Complète les caractéristiques manuellement.');else{setFuel(spec?.fuel_type||'');setEngineCode(spec?.engine_code||'');}}}
+          finally{if(mounted&&seq===revision.current)setSpecLoading(false);}
+        }else if(suggested)setGarageNotice('Véhicule introuvable dans ton garage : choisis une autre voiture ou saisis ses informations.');
       }catch{}
     })();
     return()=>{mounted=false;};
   },[user,session?.access_token,authError]);
 
   async function chooseVehicle(id:string){
+    const seq=++revision.current;setSpecLoading(false);setGarageNotice('');
     setVehicleId(id);
     const c=cars.find(c=>c.id===id);
     setMake(c?.make||'');setModel(c?.model||'');setYear(c?String(c.year):'');
     setFuel('');setEngineCode('');
-    if(!id)return;
-    const {data}=await supabase.from('vehicle_specs').select('fuel_type,engine_code').eq('vehicle_id',id).maybeSingle();
+    if(!c||!user)return;
+    setSpecLoading(true);
+    try{const {data,error:specError}=await supabase.from('vehicle_specs').select('fuel_type,engine_code').eq('vehicle_id',id).eq('owner_id',user.id).maybeSingle();
+    if(seq!==revision.current)return;
+    if(specError)throw specError;
     const spec=data as Spec|null;
-    if(spec){setFuel(spec.fuel_type||'');setEngineCode(spec.engine_code||'');}
+    if(spec){setFuel(spec.fuel_type||'');setEngineCode(spec.engine_code||'');}}
+    catch{if(seq===revision.current)setGarageNotice('Complète les caractéristiques manuellement.');}
+    finally{if(seq===revision.current)setSpecLoading(false);}
   }
 
   async function submit(event:FormEvent<HTMLFormElement>){
     event.preventDefault();
-    if(!user||saving)return;
+    if(!user||saving||specLoading)return;
     const form=new FormData(event.currentTarget);
     const quantity=Number(form.get('quantity')||1);
     const condition=String(form.get('condition')||'any');
@@ -118,9 +134,11 @@ export default function CreatePartRequestPage(){
             {cars.map(c=><option key={c.id} value={c.id}>{c.make} {c.model} · {c.year}</option>)}
           </select>
         </label>}
-        <VehicleMakeModelPicker make={make} model={model} onMakeChange={v=>{setMake(v);setVehicleId('');}} onModelChange={v=>{setModel(v);setVehicleId('');}}/>
+        {garageNotice&&<p role="status" className="text-xs text-amber-200">{garageNotice}</p>}
+        {specLoading&&<p role="status" className="text-xs text-zinc-400">Chargement des caractéristiques…</p>}
+        <VehicleMakeModelPicker make={make} model={model} onMakeChange={v=>{setMake(v);setVehicleId('');++revision.current;setSpecLoading(false);setFuel('');setEngineCode('');}} onModelChange={v=>{setModel(v);setVehicleId('');++revision.current;setSpecLoading(false);setFuel('');setEngineCode('');}}/>
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className="text-sm font-semibold text-zinc-200">Année<input className={field} type="number" min={1950} max={new Date().getFullYear()+2} value={year} onChange={e=>{setYear(e.target.value);setVehicleId('');}} placeholder="Ex. 2014"/></label>
+          <label className="text-sm font-semibold text-zinc-200">Année<input className={field} type="number" min={1950} max={new Date().getFullYear()+2} value={year} onChange={e=>{setYear(e.target.value);setVehicleId('');++revision.current;setSpecLoading(false);setFuel('');setEngineCode('');}} placeholder="Ex. 2014"/></label>
           <label className="text-sm font-semibold text-zinc-200">Carburant<select className={field} value={fuel} onChange={e=>setFuel(e.target.value)}>
             <option value="">Non précisé</option><option value="diesel">Diesel</option><option value="petrol">Essence</option><option value="hybrid">Hybride</option><option value="phev">Hybride rechargeable</option><option value="electric">Électrique</option><option value="lpg">GPL</option><option value="other">Autre</option>
           </select></label>
@@ -141,7 +159,7 @@ export default function CreatePartRequestPage(){
       </section>
       <p className="flex items-start gap-2 text-xs leading-6 text-zinc-400"><LockKeyhole className="mt-1 h-4 w-4 shrink-0 text-orange-400"/> Les vendeurs ciblés voient la demande technique et ta ville, jamais ton téléphone ni ton adresse personnelle. Les devis sont comparables dans ton espace privé.</p>
       {error&&<p role="alert" className="rounded-xl bg-red-500/10 p-4 text-sm text-red-200">{error}</p>}
-      <button type="submit" disabled={saving||authLoading||Boolean(authError)} className="flex min-h-14 w-full items-center justify-center gap-3 rounded-xl bg-orange-500 px-5 py-4 text-sm font-black text-black disabled:opacity-40">
+      <button type="submit" disabled={saving||specLoading||authLoading||Boolean(authError)} className="flex min-h-14 w-full items-center justify-center gap-3 rounded-xl bg-orange-500 px-5 py-4 text-sm font-black text-black disabled:opacity-40">
         {saving?'Envoi de la demande…':'Envoyer ma demande aux boutiques concernées'}<ArrowRight className="h-5 w-5"/>
       </button>
       <p className="flex items-start gap-2 text-xs leading-5 text-zinc-500"><ShieldCheck className="mt-1 h-4 w-4 shrink-0"/> La demande n’est pas une commande. La compatibilité et la disponibilité sont déclarées par les vendeurs ; aucun achat ni paiement n’est activé sur ce parcours.</p>

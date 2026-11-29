@@ -172,7 +172,7 @@ function AddVehicleForm() {
           {notice && <p role="status" className="text-sm text-amber-200">{notice}</p>}
           <p className="text-sm leading-6 text-zinc-300">Les pièces affichées utilisent les caractéristiques saisies par leurs vendeurs. La compatibilité exacte devra être vérifiée avec la référence OEM.</p>
           <div className="flex flex-wrap gap-3">
-            <Link href="/marketplace/parts" className="rounded-xl bg-orange-500 px-5 py-3 text-sm font-bold text-black">Chercher des pièces <ArrowRight className="ml-1 inline h-4 w-4"/></Link>
+            <Link href={'/marketplace/parts?vehicle='+encodeURIComponent(savedId)} className="rounded-xl bg-orange-500 px-5 py-3 text-sm font-bold text-black">Chercher des pièces <ArrowRight className="ml-1 inline h-4 w-4"/></Link>
             <Link href="/garage" className="rounded-xl border border-white/20 px-5 py-3 text-sm font-bold text-white">Voir mon garage</Link>
             {savedId && <Link href="/communities" className="rounded-xl border border-white/20 px-5 py-3 text-sm font-bold text-white">Voir les clubs</Link>}
           </div>
