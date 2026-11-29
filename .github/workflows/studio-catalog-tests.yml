@@ -4,6 +4,9 @@ on:
     paths:
       - 'web/lib/studio-catalog.ts'
       - 'web/tests/studio-catalog.test.mjs'
+      - 'web/tests/studio-asset-inspect.test.mjs'
+      - 'web/scripts/studio-asset-*.mjs'
+      - 'web/public/studio-assets/**'
       - '.github/workflows/studio-catalog-tests.yml'
 permissions:
   contents: read
@@ -19,4 +22,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: node --test web/tests/studio-catalog.test.mjs
+      - run: node --test web/tests/studio-catalog.test.mjs web/tests/studio-asset-inspect.test.mjs
+      - run: node web/scripts/studio-asset-check.mjs

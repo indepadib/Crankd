@@ -17,3 +17,6 @@ Issue #135. The initial runtime registry is deliberately empty: generic geometry
 - Product price/availability from live marketplace listings only. No order or payment triggered by selecting an appearance.
 - Exact vehicle identity must not include VIN, private garage ID or personal data in shared links.
 - Pilot one exact car + one exact SKU, then extend to interior and other categories.
+
+## Automated intake gate
+The PR workflow checks registered GLB hashes, header/chunk layout, embedded buffer/image references, preliminary geometry/vertex and file budgets, active scene graph and unique named anchors. Only core GLB 2 assets (no extensions) are accepted initially. It is a limited preflight, not full glTF conformance or a security proof. Add official Khronos validation, image decoding limits, geometry and rights review, and real renderer testing before publishing assets. An empty registry passes without proving any actual vehicle coverage.
