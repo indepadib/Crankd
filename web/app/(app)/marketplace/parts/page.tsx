@@ -35,6 +35,11 @@ function PartsMarketplaceContent() {
   const [garageRetry,setGarageRetry]=useState(0);
   const [catalogRetry,setCatalogRetry]=useState(0);
 
+  useEffect(()=>{
+    const requested=new URLSearchParams(window.location.search).get('category');
+    if(requested&&PART_CATEGORIES.some(c=>c.value===requested))setCategory(requested);
+  },[]);
+
   useEffect(() => {
     let active = true;
     async function loadParts() {

@@ -8,6 +8,7 @@ import { useAuth } from '@/context/AuthProvider';
 import { supabase } from '@/lib/supabase';
 import { MAINTENANCE_RULES, maintenanceRule } from '@/lib/maintenance';
 import { CarPassport } from '@/components/CarPassport';
+import { VehicleSystemExplorer } from '@/components/VehicleSystemExplorer';
 
 type Vehicle = { id:string; make:string; model:string; year:number; image_url:string|null };
 type VehicleSpec = {
@@ -272,6 +273,7 @@ function GarageContent() {
                 </div>}
                 <p className="mt-4 flex items-start gap-2 text-xs leading-6 text-zinc-400"><ShieldCheck className="mt-1 h-4 w-4 shrink-0 text-orange-400"/> Ces informations proviennent de ta saisie, pas d’une vérification officielle. Les pièces ne sont pas automatiquement certifiées compatibles ; vérifie toujours leur référence OEM.</p>
               </section>
+              {!detailsLoading && !detailsError && <VehicleSystemExplorer key={'systems-'+selected.id} vehicle={selected} logs={logs.filter(log=>log.vehicle_id===selected.id)} recordingDisabled={showLogForm||savingLog} onRecordMaintenance={code=>{if(showLogForm||savingLog)return;setServiceCode(code);setShowLogForm(true);setShowOptionalFields(true);setLogError('');setLogSuccess(false);}} />}
               {!detailsLoading && !detailsError && <CarPassport key={selected.id} vehicle={selected} logs={logs.filter(log=>log.vehicle_id===selected.id)} recordingDisabled={showLogForm||savingLog} onRecordMaintenance={code=>{if(showLogForm||savingLog)return;setServiceCode(code);setShowLogForm(true);setShowOptionalFields(true);setLogError('');setLogSuccess(false);}} />}
               <section id="garage-maintenance" className="scroll-mt-24 space-y-4 rounded-3xl border border-white/10 bg-[#1b1c1e] p-5 sm:p-7">
                 <div className="flex flex-wrap items-center justify-between gap-3">
