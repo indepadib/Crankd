@@ -20,3 +20,11 @@ Issue #135. The initial runtime registry is deliberately empty: generic geometry
 
 ## Automated intake gate
 The PR workflow checks registered GLB hashes, header/chunk layout, embedded buffer/image references, preliminary geometry/vertex and file budgets, active scene graph and unique named anchors. Only core GLB 2 assets (no extensions) are accepted initially. It is a limited preflight, not full glTF conformance or a security proof. Add official Khronos validation, image decoding limits, geometry and rights review, and real renderer testing before publishing assets. An empty registry passes without proving any actual vehicle coverage.
+
+## Restricted runtime inspection (pilot)
+The native loader renders static opaque triangle primitives with base-color factors, embedded buffers, affine transforms and verified same-origin SHA-256. It rejects images, textures, extensions, animations and skinning, caps input at 16 MiB and 16,000 triangles, and normalizes camera coordinates only. Review Y-up/Z-longitudinal orientation. A full glTF/PBR renderer and reviewed node replacement remain required for exact commercial configuration. No candidate has been approved or imported.
+
+## Sourcing candidates (not approved)
+- Dacia Logan MCV MK1 2006–2013 by Merc_TV: https://sketchfab.com/3d-models/dacia-logan-mcv-mk1-2006-2013-5870ef488734415bb74eb8f3232d42aa — page reports CC Attribution, 1.8M triangles / 1M vertices. Requires provenance/rights and brand review, substantial optimization, exact variant confirmation and geometry inspection; unsuitable as-is.
+- Toyota Auris 2013: https://3dexport.com/3d-model-toyota-auris-2013-62078 — commercial licensing advertised subject to terms. No purchase or redistribution rights verified. Requires explicit browser distribution/derivative authorization and asset review.
+- Khronos concept car: https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept — possible general renderer benchmark, not an exact vehicle; material variants extension unsupported by current native pilot.
