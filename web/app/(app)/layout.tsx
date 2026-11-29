@@ -13,7 +13,7 @@ export default function AppLayout({
 }: {
     children: React.ReactNode
 }) {
-    const { authError } = useAuth();
+    const { authError,user,loading,recovering } = useAuth();
     return (
         <div className="min-h-screen bg-carbon text-text-main">
             {/* Desktop Sidebar */}
@@ -36,7 +36,7 @@ export default function AppLayout({
                             <p className="text-sm leading-6 text-zinc-300">Le jeton de connexion est expiré. Tes données restent enregistrées. Utilise « Réessayer » en haut de l’écran ou reconnecte-toi pour reprendre.</p>
                             <Link href="/" className="inline-flex rounded-xl border border-white/20 px-5 py-3 text-sm font-bold text-white hover:bg-white/10">Retour à l’accueil</Link>
                         </section>
-                    ) : children}
+                    ) : loading||recovering ? <p role="status" className="py-20 text-center text-zinc-400">Vérification de la session…</p> : <React.Fragment key={user?.id||'guest'}>{children}</React.Fragment>}
                 </div>
             </main>
         </div>

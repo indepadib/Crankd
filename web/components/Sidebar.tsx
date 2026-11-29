@@ -43,7 +43,7 @@ export function Sidebar() {
                 <DockItem
                     href="/profile"
                     icon={User}
-                    label={user?.user_metadata?.username || 'Profil'}
+                    label="Profil"
                     isActive={pathname === '/profile'}
                 />
                 <DockItem href="/settings" icon={Settings} label="Réglages" isActive={pathname.startsWith('/settings')} />
