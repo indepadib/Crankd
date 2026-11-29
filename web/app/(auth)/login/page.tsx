@@ -1,23 +1,58 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { supabase } from '@/lib/supabase';
+import { useAuth } from '@/context/AuthProvider';
 import { Eye, EyeOff, Mail, Lock, ArrowRight, ShieldAlert } from 'lucide-react';
 
 export default function LoginPage() {
     const router = useRouter();
+    const { user, loading: authLoading } = useAuth();
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
     const [loading, setLoading] = useState(false);
+    const [googleLoading, setGoogleLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const envMissing = !process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
+    useEffect(() => {
+        if (!authLoading && user) router.replace('/feed');
+    }, [authLoading, user, router]);
+
+    useEffect(() => {
+        const query = new URLSearchParams(window.location.search);
+        const hash = new URLSearchParams(window.location.hash.slice(1));
+        if (!query.has('error') && !hash.has('error') && !query.has('error_code') && !hash.has('error_code')) return;
+        const timer = window.setTimeout(() => setError('La connexion externe n’a pas abouti. Réessaie ou utilise ton e-mail.'), 0);
+        return () => window.clearTimeout(timer);
+    }, []);
+
+    const handleGoogleLogin = async () => {
+        if (googleLoading || loading || envMissing) return;
+        setGoogleLoading(true);
+        setError(null);
+        try {
+            const { data, error: oauthError } = await supabase.auth.signInWithOAuth({
+                provider: 'google',
+                options: {
+                    redirectTo: `${window.location.origin}/login`,
+                    queryParams: { prompt: 'select_account' },
+                },
+            });
+            if (oauthError || !data.url) throw oauthError || new Error('Redirection indisponible');
+        } catch {
+            setError('Impossible de lancer la connexion Google. Réessaie ou utilise ton e-mail.');
+            setGoogleLoading(false);
+        }
+    };
+
     const handleLogin = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (loading || googleLoading) return;
         if (envMissing) {
             setError('Database connection is missing. Please define NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY in your Netlify settings.');
             return;
@@ -62,6 +97,12 @@ export default function LoginPage() {
                 </div>
             )}
 
+            <button type="button" onClick={() => void handleGoogleLogin()} disabled={envMissing || loading || googleLoading || authLoading} className="flex w-full min-h-12 items-center justify-center gap-3 rounded-xl border border-white/20 bg-white px-4 py-3 text-sm font-semibold text-zinc-900 transition-colors hover:bg-zinc-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-50">
+                <span aria-hidden="true" className="text-lg font-bold text-blue-600">G</span>
+                {googleLoading ? 'Connexion à Google…' : 'Continuer avec Google'}
+            </button>
+            <div className="flex items-center gap-3 text-xs text-zinc-400"><span className="h-px flex-1 bg-white/10"/>ou avec ton e-mail<span className="h-px flex-1 bg-white/10"/></div>
+            {error && <p role="alert" className="rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-xs font-semibold text-red-300">{error}</p>}
             <form onSubmit={handleLogin} className="space-y-4">
                 {/* Email */}
                 <div className="space-y-1.5">
@@ -110,15 +151,9 @@ export default function LoginPage() {
                     </div>
                 </div>
 
-                {error && (
-                    <div className="p-4 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-xs font-semibold leading-relaxed">
-                        {error}
-                    </div>
-                )}
-
                 <button
                     type="submit"
-                    disabled={loading}
+                    disabled={loading || googleLoading || envMissing}
                     className="w-full py-3 bg-signal-orange text-white font-bold rounded-xl text-sm flex items-center justify-center gap-2 hover:bg-signal-orange-dim transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed shadow-[0_4px_20px_rgba(249,115,22,0.15)]"
                 >
                     {loading ? (
@@ -132,9 +167,9 @@ export default function LoginPage() {
             <div className="h-px bg-white/5 my-6" />
 
             <p className="text-zinc-500 text-xs text-center font-semibold">
-                New driver?{' '}
+                Pas encore de compte ?{' '}
                 <Link href="/signup" className="text-signal-orange hover:text-orange-400 transition-colors">
-                    Join the Culture
+                    Créer un compte
                 </Link>
             </p>
         </motion.div>
