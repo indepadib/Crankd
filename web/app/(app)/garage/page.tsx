@@ -272,8 +272,8 @@ function GarageContent() {
                 </div>}
                 <p className="mt-4 flex items-start gap-2 text-xs leading-6 text-zinc-400"><ShieldCheck className="mt-1 h-4 w-4 shrink-0 text-orange-400"/> Ces informations proviennent de ta saisie, pas d’une vérification officielle. Les pièces ne sont pas automatiquement certifiées compatibles ; vérifie toujours leur référence OEM.</p>
               </section>
-              {!detailsLoading && !detailsError && <CarPassport key={selected.id} vehicle={selected} logs={logs.filter(log=>log.vehicle_id===selected.id)} />}
-              <section className="space-y-4 rounded-3xl border border-white/10 bg-[#1b1c1e] p-5 sm:p-7">
+              {!detailsLoading && !detailsError && <CarPassport key={selected.id} vehicle={selected} logs={logs.filter(log=>log.vehicle_id===selected.id)} recordingDisabled={showLogForm||savingLog} onRecordMaintenance={code=>{if(showLogForm||savingLog)return;setServiceCode(code);setShowLogForm(true);setShowOptionalFields(true);setLogError('');setLogSuccess(false);}} />}
+              <section id="garage-maintenance" className="scroll-mt-24 space-y-4 rounded-3xl border border-white/10 bg-[#1b1c1e] p-5 sm:p-7">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div><h2 className="flex items-center gap-2 text-xl font-black text-white"><ClipboardList className="h-5 w-5 text-orange-400"/> Historique d’entretien</h2><p className="mt-1 text-xs text-zinc-400">Privé · saisi par le propriétaire · non certifié par VROOQ</p></div>
                   <button type="button" onClick={()=>{setShowLogForm(v=>!v);setShowOptionalFields(false);setLogError('');}} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/20 px-4 py-3 text-sm font-bold text-white"><Plus className="h-4 w-4"/> Ajouter un entretien</button>
