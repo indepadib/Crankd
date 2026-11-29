@@ -12,6 +12,8 @@ const BMW='/studio-pilot/bmw-m4.web.glb';
 const BMW_HASH='1a072ff0aee180b1c13d60c0ae47c93e7c151240c532b60101449a651531b3e1';
 const LIMIT=20*1024*1024;
 const ALLOWED=new Set(['KHR_materials_clearcoat','KHR_materials_emissive_strength','KHR_materials_iridescence','KHR_materials_transmission','KHR_materials_variants','KHR_texture_transform','KHR_materials_ior','KHR_materials_specular','EXT_meshopt_compression','EXT_texture_webp','KHR_mesh_quantization']);
+const BMW_MATERIALS={paint:['Meshesbody151Mtl'],rims:['Meshesm8rim1Mtl','Meshesm8rim0011Mtl'],calipers:['Caliper1Mtl']};
+const LABELS={paint:'Carrosserie',rims:'Jantes',calipers:'Étriers'};
 const COLORS=[['Rouge candy','#b41c30'],['Graphite','#31373f'],['Blanc nacré','#dce3e9'],['Bleu nuit','#1b3e79'],['Vert profond','#244b3c']];
 function validate(bytes){
  const d=new DataView(bytes);
@@ -29,9 +31,9 @@ async function fetchBenchmark(signal,url=BENCHMARK){
  const out=new Uint8Array(size);let offset=0;for(const chunk of chunks){out.set(chunk,offset);offset+=chunk.length;}return out.buffer;
 }
 function disposeObject(root){const materials=new Set(),textures=new Set(),geometries=new Set();root.traverse(o=>{if(o.geometry)geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:o.material?[o.material]:[]){materials.add(m);for(const v of Object.values(m))if(v?.isTexture)textures.add(v);}});for(const g of geometries)g.dispose();for(const t of textures)t.dispose();for(const m of materials)m.dispose();}
-export function StudioPbrPreview(){
+export function StudioPbrPreview({vehicleName=''}){
  const mount=useRef(null),engine=useRef(null);
- const [source,setSource]=useState(null),[status,setStatus]=useState('idle'),[error,setError]=useState(''),[paint,setPaint]=useState(null),[paintCount,setPaintCount]=useState(0);
+ const [source,setSource]=useState(null),[status,setStatus]=useState('idle'),[error,setError]=useState(''),[paint,setPaint]=useState({}),[groups,setGroups]=useState([]),[group,setGroup]=useState('paint');
  const request=useRef(0);
  const [bmwAvailable,setBmwAvailable]=useState(null);
  useEffect(()=>{let active=true;const controller=new AbortController();void fetch('/studio-pilot/manifest.json',{signal:controller.signal,cache:'no-store'}).then(r=>{if(!r.ok)throw Error('Manifest unavailable');return r.json();}).then(m=>{if(active)setBmwAvailable(m.available===true&&m.sha256===BMW_HASH);}).catch(()=>{if(active)setBmwAvailable(false);});return()=>{active=false;controller.abort();};},[]);
@@ -39,7 +41,7 @@ export function StudioPbrPreview(){
   if(!source||!mount.current)return;
   const token=++request.current,controller=new AbortController(),host=mount.current;
   let renderer,scene,controls,env,room,floor,model,observer,camera,disposed=false,draw=()=>{};
-  setStatus('loading');setError('');setPaint(null);setPaintCount(0);
+  setStatus('loading');setError('');setPaint({});setGroups([]);setGroup('paint');
   const fail=msg=>{if(!disposed&&request.current===token){setError(msg);setStatus('error');}};
   const lost=e=>{e.preventDefault();fail('Contexte graphique perdu. Relance le modèle.');};
   void(async()=>{
@@ -64,23 +66,33 @@ export function StudioPbrPreview(){
     draw=()=>{if(!disposed&&!renderer.getContext().isContextLost())renderer.render(scene,camera);};
     function resize(){if(disposed)return;const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();draw();}
     controls.addEventListener('change',draw);observer=new ResizeObserver(resize);observer.observe(host);resize();
-    const paints=new Set();model.traverse(o=>{for(const m of Array.isArray(o.material)?o.material:o.material?[o.material]:[]){if(m.isMeshStandardMaterial&&/^paint[ _-]*[12](?:\b|_)/i.test(m.name||''))paints.add(m);}});
-    engine.current={paint(hex){for(const m of paints)m.color.set(hex);draw();},view(name){const views={front:[0,1.8,7.5],side:[7.5,1.8,0],rear:[0,1.8,-7.5],quarter:[5.7,2.7,6.2],cabin:[2.6,3.4,2.9]};camera.position.set(...views[name]);controls.update();draw();}};
-    setPaintCount(paints.size);setStatus('ready');
+    const targets={paint:new Set(),rims:new Set(),calipers:new Set()},original=new Map();
+    model.traverse(o=>{for(const m of Array.isArray(o.material)?o.material:o.material?[o.material]:[]){
+     if(!m.isMeshStandardMaterial)continue;
+     for(const k of Object.keys(targets)){
+      const match=source.bmw?BMW_MATERIALS[k].includes(m.name):k==='paint'&&/^paint[ _-]*[12](?:\b|_)/i.test(m.name||'');
+      if(match){targets[k].add(m);original.set(m,m.color.clone());}
+     }
+    }});
+    const available=Object.keys(targets).filter(k=>targets[k].size>0);
+    engine.current={paint(k,hex){for(const m of targets[k]??[])m.color.set(hex);draw();},reset(){for(const [m,c] of original)m.color.copy(c);draw();},view(name){const views={front:[0,1.8,7.5],side:[7.5,1.8,0],rear:[0,1.8,-7.5],quarter:[5.7,2.7,6.2],cabin:[2.6,3.4,2.9]};camera.position.set(...views[name]);controls.update();draw();}};
+    setGroups(available);setGroup(available[0]??'paint');setStatus('ready');
    }catch(e){if(!disposed&&!controller.signal.aborted)fail(e instanceof Error?e.message:'Rendu indisponible');}
   })();
   return()=>{disposed=true;controller.abort();engine.current=null;observer?.disconnect();controls?.dispose();if(model)disposeObject(model);if(floor){floor.geometry.dispose();floor.material.dispose();}env?.dispose();room?.dispose();renderer?.domElement.removeEventListener('webglcontextlost',lost);renderer?.dispose();host.replaceChildren();};
  },[source]);
  function loadFile(e){const file=e.target.files?.[0];e.target.value='';if(!file)return;if(!file.name.toLowerCase().endsWith('.glb')||file.size>LIMIT){setError('Choisis un GLB de 20 Mo maximum.');return;}setSource({file});}
  return <section className="overflow-hidden rounded-3xl border border-white/10 bg-[#15171b]">
-  <header className="flex flex-wrap items-start justify-between gap-4 p-5 sm:p-7"><div><p className="text-xs font-bold uppercase tracking-[.2em] text-orange-400">VROOQ Studio · laboratoire visuel</p><h2 className="mt-2 text-2xl font-black text-white sm:text-3xl">{source?.bmw?'BMW M4 Competition M Package':source?.file?'Inspection du fichier local':'Configurateur haute fidélité'}</h2><p className="mt-2 max-w-xl text-sm text-zinc-400">Rendu PBR, peinture métallique, matériaux texturés et réflexions. Modèle de référence, pas une voiture homologuée ni une annonce commerciale.</p></div><span className="rounded-full border border-white/15 px-3 py-2 text-xs text-zinc-300">Préversion · QA</span></header>
+  <header className="flex flex-wrap items-start justify-between gap-4 p-5 sm:p-7"><div><p className="text-xs font-bold uppercase tracking-[.2em] text-orange-400">2 · Personnaliser</p><h2 className="mt-2 text-2xl font-black text-white sm:text-3xl">{source?.bmw?'BMW M4 Competition · Démo':source?.file?'Modèle local · Inspection':source?.benchmark?'Concept Khronos · Démo':'Explore le Studio 3D'}</h2><p className="mt-2 max-w-xl text-sm text-zinc-400">{vehicleName?'Ton véhicule : '+vehicleName+'. Aucun modèle exact validé dans ce pilote. Les démonstrations sont indépendantes de ton garage.':'Choisis une démonstration pour essayer les couleurs en 3D. Aucun véhicule de démonstration ne remplace ta voiture.'}</p></div><span className="rounded-full border border-white/15 px-3 py-2 text-xs text-zinc-300">Préversion · QA</span></header>
   <div className="relative aspect-[16/10] min-h-[240px] overflow-hidden bg-[#202329]"><div ref={mount} className="absolute inset-0"/>{status!=='ready'&&<div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#202329] p-5 text-center"><p className="text-lg font-bold text-white">{status==='loading'?'Chargement des matériaux et de la géométrie…':status==='error'?'Le rendu n’a pas pu être chargé':'Découvre le rendu de référence'}</p><p className="max-w-sm text-sm text-zinc-400">{error||'Le modèle de référence est chargé uniquement à ta demande. Aucun téléchargement permanent.'}</p>{status!=='loading'&&<div className="flex flex-wrap justify-center gap-2"><button type="button" disabled={bmwAvailable!==true} onClick={()=>setSource({bmw:true})} className="min-h-12 rounded-xl bg-orange-500 px-5 font-bold text-black disabled:opacity-40">{bmwAvailable===null?'Vérification du modèle BMW…':bmwAvailable?'Charger la BMW M4':'BMW indisponible dans cette version'}</button><button type="button" onClick={()=>setSource({benchmark:true})} className="min-h-12 rounded-xl border border-white/20 px-5 font-bold text-white">Référence Khronos</button></div>}</div>}</div>
   <div className="space-y-5 p-5 sm:p-7">
-   {status==='ready'&&<><div className="flex flex-wrap gap-2">{[['Vue 3/4','quarter'],['Avant','front'],['Profil','side'],['Arrière','rear'],['Vue rapprochée','cabin']].map(([label,id])=><button key={id} type="button" onClick={()=>engine.current?.view(id)} className="min-h-11 rounded-xl border border-white/15 px-4 text-xs font-bold text-white">{label}</button>)}</div>{paintCount>0&&<div><h3 className="text-sm font-bold text-white">Peinture de démonstration</h3><div className="mt-3 flex flex-wrap gap-3">{COLORS.map(([label,hex])=><button key={hex} type="button" aria-label={label} title={label} aria-pressed={paint===hex} onClick={()=>{engine.current?.paint(hex);setPaint(hex);}} className={'h-12 w-12 rounded-full border-2 '+(paint===hex?'border-orange-400':'border-white/20')} style={{backgroundColor:hex}}/>)}</div></div>}</>}
+   {status==='ready'&&<><div className="flex flex-wrap gap-2">{[['Vue 3/4','quarter'],['Avant','front'],['Profil','side'],['Arrière','rear'],['Vue rapprochée','cabin']].map(([label,id])=><button key={id} type="button" onClick={()=>engine.current?.view(id)} className="min-h-11 rounded-xl border border-white/15 px-4 text-xs font-bold text-white">{label}</button>)}</div>{groups.length>0&&<div className="space-y-3"><div className="flex flex-wrap gap-2">{groups.map(k=><button key={k} type="button" aria-pressed={group===k} onClick={()=>setGroup(k)} className={'min-h-11 rounded-xl border px-4 text-sm font-bold '+(group===k?'border-orange-400 bg-orange-500/10 text-orange-200':'border-white/15 text-zinc-300')}>{LABELS[k]}</button>)}</div><div className="flex flex-wrap items-center gap-3">{COLORS.map(([label,hex])=><button key={hex} type="button" aria-label={LABELS[group]+' · '+label} title={label} aria-pressed={paint[group]===hex} onClick={()=>{engine.current?.paint(group,hex);setPaint(p=>({...p,[group]:hex}));}} className={'h-12 w-12 rounded-full border-2 '+(paint[group]===hex?'border-orange-400':'border-white/20')} style={{backgroundColor:hex}}/>)}<button type="button" onClick={()=>{engine.current?.reset();setPaint({});}} className="min-h-11 text-xs font-bold text-zinc-300">Réinitialiser</button></div><p className="text-xs text-zinc-400">Modification visuelle des matériaux, sans remplacement de pièces.</p></div>}</>}
    {error&&status==='ready'&&<p role="alert" className="text-xs text-amber-200">{error}</p>}
+   <details className="space-y-3 rounded-xl border border-white/10 p-3"><summary className="cursor-pointer text-xs font-bold text-zinc-400">Autres modèles, fichier GLB et crédits</summary>
    <div className="flex flex-wrap gap-3"><button type="button" disabled={bmwAvailable!==true} onClick={()=>setSource({bmw:true})} className="min-h-11 rounded-xl border border-orange-500/40 px-4 text-sm font-bold text-orange-300 disabled:opacity-40">BMW M4</button><button type="button" onClick={()=>setSource({benchmark:true})} className="min-h-11 rounded-xl border border-white/20 px-4 text-sm font-semibold text-white">Khronos Concept</button><label className="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-white/20 px-4 text-sm font-semibold text-white">Inspecter un GLB local<input type="file" accept=".glb" className="sr-only" onChange={loadFile}/></label>{source&&<button type="button" onClick={()=>{setSource(null);setStatus('idle');setError('');}} className="min-h-11 px-3 text-sm text-zinc-400">Fermer le modèle</button>}</div>
    {source?.bmw&&<p className="text-xs leading-5 text-zinc-400">BMW M4 Competition M Package · SRT Performance, <a href="https://sketchfab.com/3d-models/bmw-m4-competition-m-package-5c0a2dafb1ad408d9fc9eeef9aee531b" className="underline" target="_blank" rel="noreferrer">source</a> · <a href="https://creativecommons.org/licenses/by/4.0/" className="underline" target="_blank" rel="noreferrer">CC BY 4.0</a>. Dérivé optimisé par lukaizj/car-mod-saas : compression Meshopt et WebP, textures limitées à 512 px, retrait de quatre maillages et trois textures. Préversion visuelle, non affiliée à BMW, droits des marques à revoir.</p>}
    <p className="text-xs leading-5 text-zinc-400">Référence : Car Concept, Eric Chadwick / Darmstadt Graphics Group GmbH (2024), CC BY 4.0. <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept" target="_blank" rel="noreferrer" className="underline">Source et licences</a>. Marques Khronos présentes dans l’actif d’origine ; aucune affiliation. Démonstration technique uniquement. Les fichiers locaux restent dans ton navigateur.</p>
+   </details>
   </div>
  </section>;
 }
