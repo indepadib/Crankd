@@ -19,6 +19,13 @@ import {
 } from 'lucide-react';
 
 export function VrooqTV() {
+    const { user, loading, recovering } = useAuth();
+    if (loading || recovering) return <p role="status" className="py-12 text-center text-sm text-zinc-400">Chargement de VROOQ TV…</p>;
+    return <VideoFeed key={user?.id || 'guest'} />;
+}
+
+// Remount on identity change so private likes and unfinished drafts cannot cross accounts.
+function VideoFeed() {
     const { user } = useAuth();
     const [videoStack, setVideoStack] = useState<any[]>([]);
     const [activeIdx, setActiveIdx] = useState(0);
@@ -30,6 +37,10 @@ export function VrooqTV() {
 
     // Track user-liked status per video
     const [likedVideos, setLikedVideos] = useState<Record<string, boolean>>({});
+    const [likeStatus, setLikeStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+    const [likeRetry, setLikeRetry] = useState(0);
+    const [likeMessage, setLikeMessage] = useState('');
+    const likeLock = useRef(false);
     // Local comments state per video
     const [videoComments, setVideoComments] = useState<Record<string, any[]>>({});
     const [commentInput, setCommentInput] = useState('');
@@ -49,6 +60,8 @@ export function VrooqTV() {
     const activeVideo = videoStack[activeIdx] || null;
     const activeVideoId = activeVideo?.id;
     const activeVideoUrl = activeVideo?.url;
+    const videoIdsKey = videoStack.map(v => v.id).join(',');
+    const draftRevision = useRef(0);
 
     useEffect(() => {
         let cancelled = false;
@@ -113,27 +126,31 @@ export function VrooqTV() {
     }, [retryCount]);
 
     useEffect(() => {
-        if (!user?.id || videoStack.length === 0) {
+        if (!user?.id || !videoIdsKey) {
             setLikedVideos({});
+            setLikeStatus('ready');
             return;
         }
         let cancelled = false;
+        setLikeStatus('loading');
         const loadLikes = async () => {
-            const { data, error } = await supabase.from('post_interactions')
-                .select('post_id')
-                .eq('user_id', user.id)
-                .eq('interaction_type', 'like')
-                .in('post_id', videoStack.map(v => v.id));
-            if (cancelled) return;
-            if (error) {
-                console.warn('Could not load saved likes:', error.message);
-                return;
+            try {
+                const { data, error } = await supabase.from('post_interactions')
+                    .select('post_id')
+                    .eq('user_id', user.id)
+                    .eq('interaction_type', 'like')
+                    .in('post_id', videoIdsKey.split(','));
+                if (cancelled) return;
+                if (error) throw error;
+                setLikedVideos(Object.fromEntries((data || []).map(row => [row.post_id, true])));
+                setLikeStatus('ready');
+            } catch {
+                if (!cancelled) setLikeStatus('error');
             }
-            setLikedVideos(Object.fromEntries((data || []).map(row => [row.post_id, true])));
         };
         void loadLikes();
         return () => { cancelled = true; };
-    }, [user?.id, videoStack.map(v => v.id).join(',')]);
+    }, [user?.id, videoIdsKey, likeRetry]);
 
     useEffect(() => {
         setVideoError(false);
@@ -164,8 +181,10 @@ export function VrooqTV() {
     }, []);
 
     useEffect(() => {
+        ++draftRevision.current;
         setCommentInput('');
         setCommentSendError(null);
+        setLikeMessage('');
     }, [activeVideo?.id]);
 
     useEffect(() => {
@@ -216,33 +235,29 @@ export function VrooqTV() {
 
     const handleNext = () => {
         if (videoStack.length === 0) return;
-        if (activeIdx < videoStack.length - 1) {
-            setActiveIdx(prev => prev + 1);
-        } else {
-            setActiveIdx(0); // loop back to first video
-        }
+        ++draftRevision.current;
+        setActiveIdx(prev => (prev + 1) % videoStack.length);
     };
 
     const handleBack = () => {
         if (videoStack.length === 0) return;
-        if (activeIdx > 0) {
-            setActiveIdx(prev => prev - 1);
-        } else {
-            setActiveIdx(videoStack.length - 1); // loop back to last video
-        }
+        ++draftRevision.current;
+        setActiveIdx(prev => (prev - 1 + videoStack.length) % videoStack.length);
     };
 
     const [likePending, setLikePending] = useState(false);
 
     const handleLike = async () => {
-        if (!activeVideo || likePending) return;
+        if (!activeVideo || likeLock.current || likeStatus !== 'ready') return;
         if (!user?.id) {
-            alert('Connecte-toi pour aimer cette vidéo.');
+            setLikeMessage('Connecte-toi pour aimer cette vidéo.');
             return;
         }
         const id = activeVideo.id;
         const wasLiked = Boolean(likedVideos[id]);
+        likeLock.current = true;
         setLikePending(true);
+        setLikeMessage('');
         try {
             if (wasLiked) {
                 const { error } = await supabase.from('post_interactions')
@@ -265,10 +280,11 @@ export function VrooqTV() {
                 setVideoStack(prev => prev.map(v => v.id === id
                     ? { ...v, likes: refreshed.like_count ?? v.likes } : v));
             }
-        } catch (err) {
-            console.error('Like could not be saved:', err);
-            alert('Le like n’a pas été enregistré. Réessaie.');
+        } catch {
+            setLikeMessage('Enregistrement non confirmé. Vérifie ton like avant de réessayer.');
+            setLikeStatus('error');
         } finally {
+            likeLock.current = false;
             setLikePending(false);
         }
     };
@@ -289,6 +305,7 @@ export function VrooqTV() {
         if (!commentInput.trim() || !activeVideo || !user || !commentsReady || commentSendLock.current) return;
         const text = commentInput.trim();
         const postId = activeVideo.id;
+        const revision = draftRevision.current;
         if (text.length > 2000) {
             setCommentSendError({ postId, message: 'Le commentaire ne doit pas dépasser 2 000 caractères.' });
             return;
@@ -317,9 +334,9 @@ export function VrooqTV() {
             }));
             setVideoStack(prev => prev.map(v => v.id === postId
                 ? { ...v, comments: v.comments + 1 } : v));
-            setCommentInput(prev => prev.trim() === text ? '' : prev);
+            if (draftRevision.current === revision) setCommentInput(prev => prev.trim() === text ? '' : prev);
         } catch {
-            setCommentSendError({ postId, message: 'Enregistrement non confirmé. Vérifie les commentaires avant de réessayer.' });
+            if (draftRevision.current === revision) setCommentSendError({ postId, message: 'Enregistrement non confirmé. Vérifie les commentaires avant de réessayer.' });
         } finally {
             commentSendLock.current = false;
             setCommentSending(false);
@@ -445,7 +462,7 @@ export function VrooqTV() {
                                 <div className="flex flex-col items-center">
                                     <button 
                                         onClick={(e) => { e.stopPropagation(); void handleLike(); }}
-                                        disabled={likePending || !activeVideo}
+                                        disabled={likePending || !activeVideo || likeStatus !== 'ready'}
                                         aria-label={likedVideos[activeVideo?.id] ? 'Retirer le like' : 'Aimer cette vidéo'}
                                         aria-pressed={Boolean(likedVideos[activeVideo?.id])}
                                         className="h-10 w-10 bg-black/40 hover:bg-black/60 text-white rounded-full flex items-center justify-center backdrop-blur border border-white/10 active:scale-90 transition-all"
@@ -563,6 +580,8 @@ export function VrooqTV() {
                 </button>
 
             </div>
+            {likeMessage && <p role="status" className="mt-2 max-w-[352px] text-center text-sm text-amber-200">{likeMessage}</p>}
+            {user && likeStatus === 'error' && <button type="button" disabled={likePending} onClick={() => { setLikeMessage(''); setLikeRetry(n => n + 1); }} className="mt-2 min-h-11 rounded-xl border border-amber-400/40 px-4 text-sm text-amber-200">Vérifier mes likes</button>}
             {activeVideo && <nav aria-label="Navigation des vidéos" className="mt-3 flex w-full max-w-[352px] items-center justify-between gap-2 md:hidden">
                 <button type="button" onClick={handleBack} disabled={videoStack.length < 2} className="flex min-h-11 items-center gap-1 rounded-xl border border-white/15 px-3 text-xs font-semibold text-white disabled:opacity-40"><ChevronUp className="h-4 w-4"/> Précédente</button>
                 <span role="status" className="text-xs tabular-nums text-zinc-400">{activeIdx + 1} / {videoStack.length}</span>
