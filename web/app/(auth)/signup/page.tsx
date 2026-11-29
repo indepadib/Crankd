@@ -26,11 +26,34 @@ function SignupForm() {
   const [showPassword,setShowPassword] = useState(false);
   const [marketingConsent,setMarketingConsent] = useState(false);
   const [saving,setSaving] = useState(false);
+  const [googleLoading,setGoogleLoading] = useState(false);
+  const envMissing = !process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   const [error,setError] = useState('');
   const [success,setSuccess] = useState(false);
 
   const cityValue = city === 'Autre' ? otherCity.trim() : city;
   const sellerIntent = intent === 'sell' || intent === 'both';
+
+  async function createWithGoogle() {
+    if (googleLoading || saving || envMissing) return;
+    setGoogleLoading(true);
+    setError('');
+    try {
+      // Use the same allowlisted callback and session handling as Google login.
+      // Supabase creates a new account if the verified Google identity is new.
+      const { data, error: oauthError } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: `${window.location.origin}/login`,
+          queryParams: { prompt: 'select_account' },
+        },
+      });
+      if (oauthError || !data.url) throw oauthError || new Error('Redirection indisponible');
+    } catch {
+      setError('Impossible de lancer l’inscription Google. Réessaie ou inscris-toi par e-mail.');
+      setGoogleLoading(false);
+    }
+  }
 
   function nextIdentity(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -45,7 +68,7 @@ function SignupForm() {
 
   async function createAccount(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (saving) return;
+    if (saving || googleLoading) return;
     if (username.trim().length < 3 || !/^[A-Za-z0-9_.]+$/.test(username)) {
       setError('Choisis un pseudo de 3 caractères minimum, sans espace.');
       return;
@@ -97,6 +120,18 @@ function SignupForm() {
         <h1 className="mt-2 text-3xl font-black tracking-tight">Ton espace automobile commence ici.</h1>
         <p className="mt-2 text-sm leading-6 text-zinc-400">Un seul compte pour ta voiture, tes recherches et, si tu le souhaites, ta boutique de pièces.</p>
       </div>
+      {step === 1 && (
+        <section className="space-y-3" aria-label="Inscription rapide">
+          <button type="button" onClick={() => void createWithGoogle()} disabled={envMissing || saving || googleLoading} className="flex min-h-12 w-full items-center justify-center gap-3 rounded-xl border border-white/20 bg-white px-4 py-3 text-sm font-semibold text-zinc-900 transition-colors hover:bg-zinc-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-50">
+            <span aria-hidden="true" className="text-lg font-bold text-blue-600">G</span>
+            {googleLoading ? 'Redirection vers Google…' : 'Créer mon compte avec Google'}
+          </button>
+          <p className="text-center text-xs leading-5 text-zinc-400">Sans mot de passe VROOQ. Si tu as déjà un compte associé, tu le retrouveras. Tu pourras compléter ton profil ensuite.</p>
+          {envMissing && <p role="status" className="text-center text-xs text-amber-300">Inscription Google momentanément indisponible.</p>}
+          {error && <p role="alert" className="rounded-lg bg-red-500/10 p-3 text-sm text-red-200">{error}</p>}
+          <div className="flex items-center gap-3 text-xs text-zinc-400"><span className="h-px flex-1 bg-white/10"/>ou créer un compte par e-mail<span className="h-px flex-1 bg-white/10"/></div>
+        </section>
+      )}
       <div className="flex gap-2" aria-label={'Inscription étape '+step+' sur 3'}>
         {[1,2,3].map(n => <div key={n} className={'h-1.5 flex-1 rounded-full '+(n<=step?'bg-orange-500':'bg-white/15')}/>)}
       </div>
@@ -116,7 +151,7 @@ function SignupForm() {
               {intent===option.id && <CheckCircle2 className="h-5 w-5 text-orange-400"/>}
             </button>
           ))}
-          <button onClick={()=>setStep(2)} type="button" className="flex w-full items-center justify-center gap-2 rounded-xl bg-orange-500 px-5 py-3.5 font-bold text-black">Continuer <ArrowRight className="h-4 w-4"/></button>
+          <button onClick={()=>{setError('');setStep(2);}} disabled={googleLoading} type="button" className="flex w-full items-center justify-center gap-2 rounded-xl bg-orange-500 px-5 py-3.5 font-bold text-black">Continuer <ArrowRight className="h-4 w-4"/></button>
         </section>
       )}
       {step === 2 && (
