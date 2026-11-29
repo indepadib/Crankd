@@ -21,6 +21,12 @@ interface RevState {
 }
 
 export default function ProfilePage() {
+    const {user,loading,recovering}=useAuth();
+    if(loading||recovering)return <p role="status" className="py-20 text-center text-zinc-400">Vérification du compte…</p>;
+    if(!user)return <Link href="/login" className="block py-20 text-center text-orange-400">Se connecter pour retrouver son profil</Link>;
+    return <ProfileContent key={user.id}/>;
+}
+function ProfileContent() {
     const { user, signOut } = useAuth();
     const [vehicles, setVehicles] = useState<any[]>([]);
     const [posts, setPosts] = useState<any[]>([]);
@@ -40,135 +46,55 @@ export default function ProfilePage() {
     // Interactive Rev Telemetry for vehicles
     const [revRegistry, setRevRegistry] = useState<Record<string, RevState>>({});
 
-    const username = user?.user_metadata?.username || user?.email?.split('@')[0] || 'Driver';
+    const [username,setUsername]=useState('');
+    const [loadError,setLoadError]=useState('');
+    const [retry,setRetry]=useState(0);
+    const [localOnlyCount,setLocalOnlyCount]=useState(0);
+    const userId=user?.id;
 
     useEffect(() => {
-        if (!user) return;
-
-        const loadProfileData = async () => {
-            setLoading(true);
-
-            // 1. Fetch Profile Preferences
-            let dbProfile: any = null;
-            try {
-                const { data, error } = await supabase
-                    .from('profiles')
-                    .select('*')
-                    .eq('id', user.id)
-                    .maybeSingle();
-                if (!error && data) {
-                    dbProfile = data;
-                }
-            } catch (e) {}
-
-            // Merging with localStorage user-profile
-            const localProfileKey = `user-profile-${user.id}`;
-            const localSaved = localStorage.getItem(localProfileKey);
-            if (localSaved) {
-                try {
-                    const parsed = JSON.parse(localSaved);
-                    dbProfile = { ...dbProfile, ...parsed };
-                } catch (e) {}
-            }
-
-            setFullName(dbProfile?.full_name || user.user_metadata?.full_name || username);
-            setBio(dbProfile?.bio || 'Car enthusiast • Builder • Explorer');
-            setAvatarUrl(dbProfile?.avatar_url || '');
-            setCoverUrl(dbProfile?.cover_url || '');
-
-            // 2. Fetch User Vehicles
-            let dbVehicles: any[] = [];
-            try {
-                const { data, error } = await supabase
-                    .from('vehicles')
-                    .select('*')
-                    .eq('owner_id', user.id);
-                if (!error && data) {
-                    dbVehicles = data;
-                }
-            } catch (e) {}
-
-            // Merge with local vehicles
-            const localVehiclesSaved = localStorage.getItem('local-vehicles');
-            const localVehiclesList = localVehiclesSaved ? JSON.parse(localVehiclesSaved) : [];
-            const userLocalVehicles = localVehiclesList.filter((v: any) => v.owner_id === user.id);
-            const mergedVehicles = [
-                ...userLocalVehicles,
-                ...dbVehicles
-            ].reduce((acc: any[], current) => {
-                const exists = acc.find(item => item.id === current.id);
-                if (!exists) return acc.concat([current]);
-                return acc;
-            }, []);
-
-            // Attach specifications from local registry for details
-            const detailedVehicles = mergedVehicles.map(v => {
-                const specSaved = localStorage.getItem(`vehicle-specs-${v.id}`);
-                let specs: any = null;
-                if (specSaved) {
-                    try { specs = JSON.parse(specSaved); } catch (e) {}
-                }
-                return {
-                    ...v,
-                    hp: specs?.dynoHp || specs?.hp || 'Stock',
-                    modsCount: specs?.mods ? specs.mods.split(',').length : 0,
-                    engine: specs?.engine || 'Inline-4'
-                };
-            });
-
-            setVehicles(detailedVehicles);
-
-            // Initialize Rev states
-            const initialRevs: Record<string, RevState> = {};
-            detailedVehicles.forEach(v => {
-                const savedRevCount = localStorage.getItem(`vehicle-revs-${v.id}`);
-                initialRevs[v.id] = {
-                    count: savedRevCount ? parseInt(savedRevCount) : 0,
-                    isRevving: false,
-                    flames: []
-                };
-            });
-            setRevRegistry(initialRevs);
-
-            // 3. Fetch User Posts
-            let dbPosts: any[] = [];
-            try {
-                const { data, error } = await supabase
-                    .from('posts')
-                    .select('*')
-                    .eq('author_id', user.id)
-                    .order('created_at', { ascending: false });
-                if (!error && data) {
-                    dbPosts = data.map((p: any) => ({
-                        ...p,
-                        author: {
-                            id: user.id,
-                            username: username,
-                            avatar_url: dbProfile?.avatar_url || ''
-                        }
-                    }));
-                }
-            } catch (e) {}
-
-            // Merge with local posts
-            const localPostsSaved = localStorage.getItem('local-posts');
-            const localPostsList = localPostsSaved ? JSON.parse(localPostsSaved) : [];
-            const userLocalPosts = localPostsList.filter((p: any) => p.author_id === user.id);
-            const mergedPosts = [
-                ...userLocalPosts,
-                ...dbPosts
-            ].reduce((acc: any[], current) => {
-                const exists = acc.find(item => item.id === current.id);
-                if (!exists) return acc.concat([current]);
-                return acc;
-            }, []);
-
-            setPosts(mergedPosts);
-            setLoading(false);
+        if(!userId)return;
+        let active=true;
+        const readLocal=(key:string):unknown=>{try{return JSON.parse(localStorage.getItem(key)||'null');}catch{return null;}};
+        const localRows=(key:string,ownerKey:string)=>{
+            const rows=readLocal(key);
+            return Array.isArray(rows)?rows.filter(row=>row&&typeof row==='object'&&row[ownerKey]===userId&&typeof row.id==='string'):[];
         };
-
-        loadProfileData();
-    }, [user, username]);
+        const load=async()=>{
+            setLoading(true);setLoadError('');
+            try{
+                const [profile,cars,publications]=await Promise.all([
+                    supabase.from('profiles').select('id,username,full_name,avatar_url').eq('id',userId).maybeSingle(),
+                    supabase.from('vehicles').select('*').eq('owner_id',userId).order('created_at',{ascending:false}),
+                    supabase.from('posts').select('*').eq('author_id',userId).order('created_at',{ascending:false})
+                ]);
+                if(!active)return;
+                if(profile.error||cars.error||publications.error)throw Error('Lecture du compte impossible');
+                if(!profile.data?.username)throw Error('Profil non disponible');
+                const db=profile.data;
+                const local=readLocal('user-profile-'+userId) as {bio?:string;cover_url?:string}|null;
+                setUsername(db.username);setFullName(db.full_name||db.username);setAvatarUrl(db.avatar_url||'');
+                setBio(typeof local?.bio==='string'?local.bio:'');setCoverUrl(typeof local?.cover_url==='string'?local.cover_url:'');
+                const dbVehicles=cars.data||[],dbPosts=publications.data||[];
+                // Legacy local drafts are preserved in storage, but never override synced account data.
+                const localCars=localRows('local-vehicles','owner_id').filter(v=>!dbVehicles.some(x=>x.id===v.id));
+                const localPosts=localRows('local-posts','author_id').filter(v=>!dbPosts.some(x=>x.id===v.id));
+                setLocalOnlyCount(localCars.length+localPosts.length);
+                const detailed=dbVehicles.map(v=>{
+                    const spec=readLocal('vehicle-specs-'+v.id) as {dynoHp?:number;hp?:number;mods?:string;engine?:string}|null;
+                    return {...v,hp:spec?.dynoHp??spec?.hp??'—',modsCount:typeof spec?.mods==='string'?spec.mods.split(',').filter(Boolean).length:0,engine:spec?.engine||'—'};
+                });
+                setVehicles(detailed);
+                const revs:Record<string,RevState>={};
+                for(const v of detailed){let count=0;try{count=Number(localStorage.getItem('vehicle-revs-'+v.id)||0)||0;}catch{}revs[v.id]={count,isRevving:false,flames:[]};}
+                setRevRegistry(revs);
+                setPosts(dbPosts.map(post=>({...post,author:{id:userId,username:db.username,avatar_url:db.avatar_url||''}})));
+            }catch{if(active)setLoadError('Impossible de charger le contenu de ton compte. Tes données ne sont pas déclarées vides. Réessaie.');}
+            finally{if(active)setLoading(false);}
+        };
+        void load();
+        return()=>{active=false;};
+    },[userId,retry]);
 
     const handleOpenPostDetails = (post: any) => {
         setSelectedPost(post);
@@ -244,19 +170,20 @@ export default function ProfilePage() {
         return <div className="py-40 text-center text-zinc-500 font-mono uppercase tracking-widest animate-pulse">Retrieving Profile Matrix...</div>;
     }
 
-    const isAdmin = username.toLowerCase().includes('adib') || user?.email?.toLowerCase().includes('adib');
+    if(loadError)return <section className="mx-auto max-w-xl space-y-4 rounded-2xl border border-amber-400/30 p-6"><p role="alert" className="text-amber-200">{loadError}</p><button type="button" onClick={()=>setRetry(n=>n+1)} className="min-h-11 rounded-xl bg-orange-500 px-4 font-bold text-black">Réessayer</button></section>;
     const rank = getDriverRank();
     const stats = [
         { label: 'Vehicles', value: vehicles.length.toString() },
         { label: 'Posts', value: posts.length.toString() },
-        { label: 'Followers', value: isAdmin ? '1.2K' : '0' },
-        { label: 'Following', value: isAdmin ? '389' : '0' },
+        { label: 'Followers', value: '—' },
+        { label: 'Following', value: '—' },
     ];
 
     const defaultCover = 'https://images.unsplash.com/photo-1542282088-fe8426682b8f?q=80&w=2670&auto=format&fit=crop';
 
     return (
         <div className="max-w-4xl mx-auto space-y-12 pb-32">
+            {localOnlyCount>0&&<p role="status" className="rounded-xl border border-amber-400/25 p-4 text-sm text-amber-200">{localOnlyCount} ancien(s) élément(s) local(aux) non synchronisé(s) sur cet appareil. Ils restent conservés dans le navigateur et ne sont pas comptés dans les données du compte.</p>}
 
             {/* Profile Premium Parallax Header */}
             <motion.div

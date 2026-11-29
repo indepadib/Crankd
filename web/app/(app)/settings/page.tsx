@@ -40,7 +40,7 @@ export default function SettingsPage() {
             setInitialLoading(true);
             let profileData: any = null;
 
-            // 1. Try Supabase profiles table
+            // 1. Supabase is authoritative for account identity.
             try {
                 const { data, error } = await supabase
                     .from('profiles')
@@ -48,11 +48,12 @@ export default function SettingsPage() {
                     .eq('id', user.id)
                     .maybeSingle();
 
-                if (!error && data) {
-                    profileData = data;
-                }
+                if (error || !data) throw new Error('Profil non disponible');
+                profileData = data;
             } catch (err) {
                 console.warn('[Settings] Failed to fetch settings from database:', err);
+                setError('Impossible de charger le profil enregistré. Recharge la page avant de modifier ton compte.');
+                return;
             }
 
             // 2. Fallback to localStorage user-profile
@@ -61,7 +62,7 @@ export default function SettingsPage() {
             if (localSaved) {
                 try {
                     const parsed = JSON.parse(localSaved);
-                    profileData = { ...profileData, ...parsed };
+                    profileData = { ...profileData, bio: parsed.bio, cover_url: parsed.cover_url };
                 } catch (e) {}
             }
 
@@ -154,6 +155,7 @@ export default function SettingsPage() {
 
     };
 
+    if(initialLoading&&error)return <div role="alert" className="mx-auto max-w-xl space-y-3 p-6 text-amber-200"><p>{error}</p><button type="button" onClick={()=>window.location.reload()} className="min-h-11 rounded-xl bg-orange-500 px-4 text-black">Recharger</button></div>;
     if (initialLoading) {
         return <div className="py-40 text-center text-zinc-500 font-mono uppercase tracking-widest animate-pulse">Initializing Control Panel...</div>;
     }

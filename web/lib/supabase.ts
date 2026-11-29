@@ -20,6 +20,16 @@ const authErrorEvent = 'vrooq:auth-expired';
 // client sending a token after its server-side expiry. Our AuthProvider checks
 // sessions proactively; this fetch wrapper is the last line of defense when
 // PostgREST confirms the token has expired.
+// JWT subject is only a replay-scope check, never proof of authorization.
+// Server validation remains authoritative.
+function tokenSubject(token:string):string|null{
+    try{
+        const raw=token.split('.')[1];if(!raw)return null;
+        const base64=raw.replace(/-/g,'+').replace(/_/g,'/');
+        const json=JSON.parse(atob(base64.padEnd(Math.ceil(base64.length/4)*4,'=')));
+        return typeof json.sub==='string'&&json.sub?json.sub:null;
+    }catch{return null;}
+}
 let refreshInFlight: Promise<string | null> | null = null;
 let lastFailedToken: string | null = null;
 let lastFailedAt = 0;
@@ -36,11 +46,13 @@ async function recoverAccessToken(rejectedToken: string): Promise<string | null>
     if (lastFailedToken === rejectedToken && Date.now() - lastFailedAt < 30_000) {
         return null;
     }
-    if (refreshInFlight) return refreshInFlight;
+    if (refreshInFlight) {const token=await refreshInFlight;return token&&tokenSubject(token)===tokenSubject(rejectedToken)&&tokenSubject(rejectedToken)?token:null;}
 
     refreshInFlight = (async () => {
         try {
             const { data: current } = await supabase.auth.getSession();
+            const subject=tokenSubject(rejectedToken);
+            if(!subject||current.session?.user.id!==subject)return null;
             if (current.session?.access_token &&
                 current.session.access_token !== rejectedToken) {
                 lastFailedToken = null;
@@ -51,7 +63,7 @@ async function recoverAccessToken(rejectedToken: string): Promise<string | null>
             // the rejected JWT valid. The server's PGRST303 is authoritative.
             const { data, error } = await supabase.auth.refreshSession();
             const token = !error ? data.session?.access_token : null;
-            if (!token || token === rejectedToken) {
+            if (!token || token === rejectedToken || tokenSubject(token)!==subject) {
                 lastFailedToken = rejectedToken;
                 lastFailedAt = Date.now();
                 return null;
@@ -121,13 +133,14 @@ async function fetchWithExpiredJwtRecovery(
 
     const token = await recoverAccessToken(rejectedToken);
     if (!token) {
-        notifyReauthenticationRequired();
+        const {data}=await supabase.auth.getSession();
+        if(data.session?.access_token===rejectedToken)notifyReauthenticationRequired();
         return response;
     }
 
     // Retrying non-idempotent writes may duplicate an order or post. A failed
     // write should instead be repeated explicitly by the user after recovery.
-    if (!safeCopy) return response;
+    if (!safeCopy||!tokenSubject(rejectedToken)||tokenSubject(token)!==tokenSubject(rejectedToken)) return response;
 
     const headers = new Headers(safeCopy.headers);
     headers.set('authorization', 'Bearer ' + token);
