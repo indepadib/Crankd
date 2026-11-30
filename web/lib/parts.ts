@@ -66,7 +66,7 @@ export interface PartOrder {
 }
 
 export function moneyMAD(value: number) {
-  return new Intl.NumberFormat('fr-MA', { maximumFractionDigits: 0 }).format(value) + ' DH';
+  return new Intl.NumberFormat('fr-MA', { maximumFractionDigits: 2 }).format(value) + ' DH';
 }
 
 export function partConditionLabel(value: string) {
