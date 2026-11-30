@@ -34,10 +34,9 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
           NEXT_PUBLIC_SUPABASE_ANON_KEY: placeholder-key
 
-  release-security-candidate:
-    if: github.event_name == 'pull_request' && github.event.pull_request.number == 150
+  release-security:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 10
     permissions:
       contents: read
     defaults:
@@ -48,36 +47,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Capture current dependency audit
+      - name: Audit committed dependency lock
         run: |
           mkdir -p release-security
-          cp package-lock.json release-security/baseline-lock.json
-          npm audit --json > release-security/baseline-all.json || true
-          npm audit --omit=dev --json > release-security/baseline-runtime.json || true
-          node -e "for(const f of ['baseline-all','baseline-runtime']) {const x=require('./release-security/'+f+'.json');if(!x.metadata?.vulnerabilities) throw Error('Audit unavailable: '+f);console.log(f,x.metadata.vulnerabilities)}"
-      - name: Test patched framework candidate without changing the repository
-        run: |
-          npm install --save-exact --no-audit --no-fund next@16.4.6 react@19.2.9 react-dom@19.2.9
-          npm install --save-dev --save-exact --no-audit --no-fund eslint-config-next@16.4.6
-          npm audit fix --package-lock-only --ignore-scripts --no-fund || true
           npm ci --no-audit --no-fund
-          cp package.json package-lock.json release-security/
-          node -e "const a=require('./release-security/baseline-lock.json'),b=require('./package-lock.json');console.log('VROOQ_LOCK_ROOT '+JSON.stringify(b.packages['']));for(const k of new Set([...Object.keys(a.packages),...Object.keys(b.packages)])){if(k&&JSON.stringify(a.packages[k])!==JSON.stringify(b.packages[k])){const v=b.packages[k]??null;if(v?.resolved&&!v.resolved.startsWith('https://registry.npmjs.org/'))throw Error('Unexpected dependency registry');console.log('VROOQ_LOCK_ENTRY '+JSON.stringify([k,v]));}}console.log('VROOQ_LOCK_SHA256 '+require('node:crypto').createHash('sha256').update(require('node:fs').readFileSync('package-lock.json')).digest('hex'))"
-          npm audit --json > release-security/candidate-all.json || true
-          npm audit --omit=dev --json > release-security/candidate-runtime.json || true
-          node -e "for(const f of ['candidate-all','candidate-runtime']) {const x=require('./release-security/'+f+'.json');if(!x.metadata?.vulnerabilities) throw Error('Audit unavailable: '+f);console.log(f,x.metadata.vulnerabilities)}"
-      - name: Typecheck and build candidate
-        run: |
-          npx tsc --noEmit
-          npm run build
-        env:
-          NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: placeholder-key
-      - name: Require no high or critical advisories
-        run: npm audit --audit-level=high
+          npm audit --json > release-security/all.json || true
+          npm audit --omit=dev --json > release-security/runtime.json || true
+          node -e "for(const f of ['all','runtime']) {const x=require('./release-security/'+f+'.json');if(!x.metadata?.vulnerabilities) throw Error('Audit unavailable: '+f);console.log(f,x.metadata.vulnerabilities)}"
+          npm audit --audit-level=high
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: release-security-candidate
+          name: release-security
           path: web/release-security/
           retention-days: 3
