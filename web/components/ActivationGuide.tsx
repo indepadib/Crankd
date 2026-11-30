@@ -113,7 +113,8 @@ export function ActivationGuide() {
     if(visit){
       try {localStorage.setItem('vrooq-guide-visit-'+userId+'-'+visit,'yes');}catch{}
     }
-    void refresh();
+    const timer=window.setTimeout(()=>void refresh(),0);
+    return()=>{window.clearTimeout(timer);++refreshSequence.current;};
   },[pathname,userId,ready,refresh]);
 
   function persist(nextGoal:Goal|null,nextStep:number,dismissed:boolean){

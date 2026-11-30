@@ -1,5 +1,5 @@
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthProvider';
 
@@ -17,9 +17,15 @@ export function useGarage(userId?: string) {
     const [vehicles, setVehicles] = useState<Vehicle[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    const requestSequence=useRef(0);
+    const scope=userId||'guest';
+    const [loadedScope,setLoadedScope]=useState<string|null>(null);
 
     const fetchGarage = useCallback(async () => {
+        const request=++requestSequence.current;
         if (authLoading || recovering) return;
+        setLoadedScope(scope);
+        setVehicles([]);setError(null);
         if (userId && !session?.access_token) {
             setVehicles([]);
             setError('Ta session a expiré. Reconnecte-toi pour accéder au garage.');
@@ -41,19 +47,22 @@ export function useGarage(userId?: string) {
                 .eq('owner_id', userId)
                 .order('created_at', { ascending: false });
 
+            if(request!==requestSequence.current)return;
             if (error) throw error;
 
             setVehicles((data || []) as Vehicle[]);
         } catch (err: unknown) {
+            if(request!==requestSequence.current)return;
             console.error('Error fetching garage:', err);
             setError(err instanceof Error ? err.message : 'Failed to fetch garage');
         } finally {
-            setLoading(false);
+            if(request===requestSequence.current)setLoading(false);
         }
-    }, [userId, authLoading, recovering, session?.access_token]);
+    }, [userId, scope, authLoading, recovering, session?.access_token]);
 
     useEffect(() => {
-        fetchGarage();
+        const timer=window.setTimeout(()=>void fetchGarage(),0);
+        return()=>{window.clearTimeout(timer);++requestSequence.current;};
     }, [fetchGarage]);
 
     const addVehicle = async (vehicle: Omit<Vehicle, 'id' | 'owner_id'>) => {
@@ -76,5 +85,6 @@ export function useGarage(userId?: string) {
         }
     };
 
-    return { vehicles, loading, error, refresh: fetchGarage, addVehicle };
+    const scopeReady=loadedScope===scope&&!authLoading&&!recovering;
+    return { vehicles:scopeReady?vehicles:[], loading:!scopeReady||loading, error:scopeReady?error:null, refresh: fetchGarage, addVehicle };
 }

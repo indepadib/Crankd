@@ -30,14 +30,14 @@ function PartsMarketplaceContent() {
   const [condition, setCondition] = useState('');
   const [city, setCity] = useState('');
   const [sort, setSort] = useState('recent');
-  const [garageStatus,setGarageStatus]=useState<'loading'|'ready'|'error'>('loading');
+  const [garageStatus,setGarageStatus]=useState<'loading'|'ready'|'error'>(user?.id?'loading':'ready');
   const [garageNotice,setGarageNotice]=useState('');
   const [garageRetry,setGarageRetry]=useState(0);
   const [catalogRetry,setCatalogRetry]=useState(0);
 
   useEffect(()=>{
-    const requested=new URLSearchParams(window.location.search).get('category');
-    if(requested&&PART_CATEGORIES.some(c=>c.value===requested))setCategory(requested);
+    const timer=window.setTimeout(()=>{const requested=new URLSearchParams(window.location.search).get('category');if(requested&&PART_CATEGORIES.some(c=>c.value===requested))setCategory(requested);},0);
+    return()=>window.clearTimeout(timer);
   },[]);
 
   useEffect(() => {
@@ -63,7 +63,7 @@ function PartsMarketplaceContent() {
 
   useEffect(() => {
     const userId = user?.id;
-    if (!userId) {setGarageStatus('ready');return;}
+    if (!userId) return;
     let active = true;
     async function loadGarage() {
       setGarageStatus('loading');setGarageNotice('');

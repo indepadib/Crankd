@@ -64,8 +64,7 @@ function GarageContent() {
   useEffect(()=>{
     if(authLoading || !session?.access_token || !user || authError) return;
     let mounted=true;
-    setLoading(true);
-    setError('');
+    const timer=window.setTimeout(()=>{if(!mounted)return;setLoading(true);setError('');
     void (async()=>{
       try {
       const {data,error:dbError}=await supabase.from('vehicles')
@@ -83,15 +82,14 @@ function GarageContent() {
       }
       } catch {if(mounted){setError('Impossible de charger ton garage. Réessaie.');setVehicles([]);setSelectedId('');}}
       finally {if(mounted)setLoading(false);}
-    })();
-    return()=>{mounted=false;};
+    })();},0);
+    return()=>{mounted=false;window.clearTimeout(timer);};
   },[user?.id,session?.access_token,authLoading,authError,reload]);
 
   useEffect(()=>{
     if(!selectedId || !user || !session?.access_token || authError)return;
     let mounted=true;
-    setDetailsLoading(true);
-    setDetailsError('');
+    const timer=window.setTimeout(()=>{if(!mounted)return;setDetailsLoading(true);setDetailsError('');
     void (async()=>{
       try {
       const [specResult,logResult,vinResult]=await Promise.all([
@@ -112,8 +110,8 @@ function GarageContent() {
         :'');
       } catch {if(mounted)setDetailsError('Impossible de charger les détails. Réessaie.');}
       finally {if(mounted)setDetailsLoading(false);}
-    })();
-    return()=>{mounted=false;};
+    })();},0);
+    return()=>{mounted=false;window.clearTimeout(timer);};
   },[selectedId,user?.id,session?.access_token,authError,detailReload]);
 
   async function saveSpecs(event:FormEvent<HTMLFormElement>){

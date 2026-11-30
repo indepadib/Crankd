@@ -77,8 +77,8 @@ export function useFeed(userId?: string) {
     }, [userId, scope, authLoading, recovering, authError, session?.access_token]);
 
     useEffect(() => {
-        void fetchFeed();
-        return () => { ++requestSequence.current; };
+        const timer=window.setTimeout(()=>void fetchFeed(),0);
+        return () => { window.clearTimeout(timer);++requestSequence.current; };
     }, [fetchFeed]);
 
     const logView = useCallback(async (postId: string, durationSeconds: number) => {
