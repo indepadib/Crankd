@@ -56,11 +56,12 @@ export function compareWheelReference(reference:WheelReference,product:Partial<W
  if(compared!==WHEEL_FIELDS.length)return {state:'unknown',reasons:['Dimensions manquantes côté véhicule ou vendeur.'],compared};
  return {state:'same',reasons:['Dimensions de référence identiques ; charge, freins, pneus et dégagement restent à vérifier.'],compared};
 }
+function centimes(v:number){if(typeof v!=='number'||!Number.isFinite(v)||v<0||v>1e12)return null;const n=Math.round(v*100);return Number.isSafeInteger(n)&&Math.abs(v-n/100)<1e-7?n:null;}
 export function estimateWheelSet(product:Partial<WheelSpecs>&{price_mad:number;quantity:number},target=4){
  const units=product.wheel_package==='single'?1:product.wheel_package==='pair'?2:product.wheel_package==='set4'?4:0;
- const price=Number(product.price_mad),stock=Number(product.quantity);
- if(!units||!Number.isSafeInteger(target)||target<1||target>4||!Number.isSafeInteger(price)||price<0||!Number.isSafeInteger(stock)||stock<0)return null;
+ const price=centimes(product.price_mad),stock=product.quantity;
+ if(!units||!Number.isSafeInteger(target)||target<1||target>4||price===null||!Number.isSafeInteger(stock)||stock<0)return null;
  const packages=Math.ceil(target/units),total=packages*price;
  if(!Number.isSafeInteger(total))return null;
- return {packages,wheels:packages*units,total,stockSufficient:stock>=packages};
+ return {packages,wheels:packages*units,total:total/100,stockSufficient:stock>=packages};
 }
