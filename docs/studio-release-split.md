@@ -1,0 +1,2 @@
+# Studio release split
+Production candidate contains the existing parts picker in a simplified vehicle-first journey, private guided capture and JPEG+manifest ZIP export, and a link to legacy conceptual projects. No new dependencies, remote GLB, paid services, database migrations or inference. Capture is not a reconstruction engine. The native BMW preview remains in PR #148 pending asset rights and browser release gate; preview-only Netlify build is not production. Test build, existing catalogue/parts checks and verify the deployment before stating production is live.
