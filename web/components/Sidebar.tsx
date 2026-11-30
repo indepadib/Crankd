@@ -24,9 +24,9 @@ export function Sidebar() {
 
             {/* Main Nav */}
             <nav className="glass-panel p-2 rounded-2xl flex flex-col gap-1 shadow-2xl">
-                <DockItem href="/feed" icon={Home} label="Fil d’actualité" isActive={pathname === '/feed'} />
+                <DockItem href="/feed" icon={Home} label="Fil d’actualité" isActive={(pathname === '/feed' || pathname.startsWith('/feed/'))} />
                 <DockItem href="/start" icon={Compass} label="Mon espace" isActive={pathname === '/start'} />
-                <DockItem href="/garage" icon={Car} label="Garage" isActive={pathname === '/garage'} />
+                <DockItem href="/garage" icon={Car} label="Garage" isActive={(pathname === '/garage' || pathname.startsWith('/garage/'))} />
                 <DockItem href="/voitures-neuves" icon={BadgeCheck} label="Voitures neuves" isActive={pathname.startsWith("/voitures-neuves")} />
                 <DockItem href="/registry" icon={Search} label="Registre" isActive={pathname === '/registry'} />
                 <DockItem href="/marketplace" icon={ShoppingBag} label="Marché" isActive={pathname.startsWith('/marketplace')} />
@@ -44,7 +44,7 @@ export function Sidebar() {
                     href="/profile"
                     icon={User}
                     label="Profil"
-                    isActive={pathname === '/profile'}
+                    isActive={(pathname === '/profile' || pathname.startsWith('/profile/'))}
                 />
                 <DockItem href="/settings" icon={Settings} label="Réglages" isActive={pathname.startsWith('/settings')} />
             </nav>

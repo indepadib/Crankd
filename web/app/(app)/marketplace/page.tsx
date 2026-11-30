@@ -16,6 +16,7 @@ export default function MarketplacePage() {
     const { formatCurrency, formatDistance } = usePreferences();
     const [loading, setLoading] = useState(true);
     const [catalogError, setCatalogError] = useState('');
+    const [retry, setRetry] = useState(0);
     const [unpublishedLocalCount, setUnpublishedLocalCount] = useState(0);
 
     // Modal details
@@ -66,7 +67,7 @@ export default function MarketplacePage() {
         }
         void loadListings();
         return () => { mounted = false; };
-    }, [authLoading, recovering, authError, session?.access_token]);
+    }, [authLoading, recovering, authError, session?.access_token, retry]);
 
     const filtered = listings.filter(l =>
         `${l.make} ${l.model} ${l.year}`.toLowerCase().includes(search.toLowerCase())
@@ -115,7 +116,7 @@ export default function MarketplacePage() {
                     <Link href="/create" className="ml-1 font-bold underline underline-offset-4">Publier réellement une annonce</Link>
                 </div>
             )}
-            {catalogError && <div role="alert" className="rounded-2xl border border-red-500/25 bg-red-500/10 p-4 text-sm text-red-200">{catalogError}</div>}
+            {catalogError && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-500/25 bg-red-500/10 p-4 text-sm text-red-200"><span>{catalogError}</span><button type="button" onClick={()=>{setLoading(true);setCatalogError("");setRetry(n=>n+1);}} className="min-h-11 rounded-xl border border-red-400/30 px-4 font-bold">Réessayer</button></div>}
             {/* Content Display */}
             {loading ? (
                 <div className="py-20 text-center text-zinc-500 font-bold">Chargement des annonces…</div>

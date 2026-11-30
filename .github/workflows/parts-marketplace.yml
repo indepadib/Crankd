@@ -33,3 +33,31 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
           NEXT_PUBLIC_SUPABASE_ANON_KEY: placeholder-key
+
+  release-security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Audit committed dependency lock
+        run: |
+          mkdir -p release-security
+          npm ci --no-audit --no-fund
+          npm audit --json > release-security/all.json || true
+          npm audit --omit=dev --json > release-security/runtime.json || true
+          node -e "for(const f of ['all','runtime']) {const x=require('./release-security/'+f+'.json');if(!x.metadata?.vulnerabilities) throw Error('Audit unavailable: '+f);console.log(f,x.metadata.vulnerabilities)}"
+          npm audit --audit-level=high
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-security
+          path: web/release-security/
+          retention-days: 3
