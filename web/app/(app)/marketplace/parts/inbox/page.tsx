@@ -40,7 +40,7 @@ export default function SellerRFQInbox(){
       const [req,quotes]=await Promise.all([
         supabase.from('part_requests')
           .select('id,make,model,year,category,part_name,fuel_type,engine_code,oem_reference,quantity,buyer_city,details,desired_condition,created_at,status')
-          .eq('status','open').order('created_at',{ascending:false}).limit(100),
+          .eq('status','open').neq('buyer_id',user.id).order('created_at',{ascending:false}).limit(100),
         supabase.from('part_quotes').select('id,request_id,price_mad').eq('seller_id',user.id).limit(200),
       ]);
       if(!mounted)return;
@@ -157,6 +157,6 @@ export default function SellerRFQInbox(){
         </article>;
       })}</div>}
     </>}
-    <p className="text-xs leading-6 text-zinc-500">Ce système propose un aiguillage par catégorie et marque, mais aucune notification automatique en dehors de VROOQ. La disponibilité sous 24 h dépend de l’activité réelle des vendeurs.</p>
+    <p className="text-xs leading-6 text-zinc-500">Les demandes sont affichées selon tes catégories et marques. Le compteur « à traiter » est visible dans ta boutique. Aucun SMS ni e-mail automatique n’est envoyé.</p>
   </div>;
 }

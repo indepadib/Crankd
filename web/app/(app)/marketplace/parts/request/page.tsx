@@ -119,8 +119,8 @@ function RequestContent(){
     <header className="space-y-3">
       <p className="text-xs font-bold uppercase tracking-[0.17em] text-orange-400">VROOQ Parts · Maroc</p>
       <h1 className="text-3xl font-black text-white sm:text-4xl">Tu ne trouves pas ta pièce ?</h1>
-      <p className="text-sm leading-7 text-zinc-300">Décris ton besoin une seule fois. Les boutiques déclarées compétentes pour cette catégorie et cette marque verront la demande et pourront proposer chacune leur prix en dirhams.</p>
-      <p className="text-xs leading-6 text-zinc-500">Objectif de réponse : 24 h selon la disponibilité des vendeurs, <strong>non garanti</strong>. Pas d’envoi SMS ou e-mail automatique pour le moment. Aucun paiement demandé pour déposer la demande.</p>
+      <p className="text-sm leading-7 text-zinc-300">Décris ton besoin une seule fois. La demande sera publiée dans la boîte à devis des boutiques qui couvrent cette catégorie et cette marque. Chacune pourra proposer son prix en dirhams.</p>
+      <p className="text-xs leading-6 text-zinc-500">Les vendeurs verront la demande en ouvrant leur espace VROOQ. Pas de SMS ni d’e-mail automatique, ni de délai de réponse garanti. Le dépôt est gratuit.</p>
     </header>
     {!authLoading&&!user?<div className="rounded-2xl border border-white/10 p-6 text-sm text-zinc-300">
       <p>Connecte-toi pour déposer une demande et recevoir tes devis dans VROOQ.</p>
@@ -160,7 +160,7 @@ function RequestContent(){
       <p className="flex items-start gap-2 text-xs leading-6 text-zinc-400"><LockKeyhole className="mt-1 h-4 w-4 shrink-0 text-orange-400"/> Les vendeurs ciblés voient la demande technique et ta ville, jamais ton téléphone ni ton adresse personnelle. Les devis sont comparables dans ton espace privé.</p>
       {error&&<p role="alert" className="rounded-xl bg-red-500/10 p-4 text-sm text-red-200">{error}</p>}
       <button type="submit" disabled={saving||specLoading||authLoading||Boolean(authError)} className="flex min-h-14 w-full items-center justify-center gap-3 rounded-xl bg-orange-500 px-5 py-4 text-sm font-black text-black disabled:opacity-40">
-        {saving?'Envoi de la demande…':'Envoyer ma demande aux boutiques concernées'}<ArrowRight className="h-5 w-5"/>
+        {saving?'Publication…':'Publier ma demande dans les boîtes à devis'}<ArrowRight className="h-5 w-5"/>
       </button>
       <p className="flex items-start gap-2 text-xs leading-5 text-zinc-500"><ShieldCheck className="mt-1 h-4 w-4 shrink-0"/> La demande n’est pas une commande. La compatibilité et la disponibilité sont déclarées par les vendeurs ; aucun achat ni paiement n’est activé sur ce parcours.</p>
     </form>}
