@@ -32,15 +32,21 @@ import { VrooqTV } from './VrooqTV';
 import { usePreferences } from '@/hooks/usePreferences';
 import { PollCard } from './PollCard';
 import { PostGallery } from './PostGallery';
+import { readFeedComments, readViewerLikes } from '@/lib/feed-social';
+import type { CommentCursor, FeedComment } from '@/lib/feed-social';
 
 function FeedItem({ 
     post, 
     layoutType,
+    viewerLike,
+    onLikeChanged,
     onView, 
     onOpenDetails 
 }: { 
     post: Post; 
     layoutType: 'social' | 'grid';
+    viewerLike: boolean | null;
+    onLikeChanged: (liked: boolean) => void;
     onView: (id: string, duration: number) => void;
     onOpenDetails: () => void;
 }) {
@@ -49,12 +55,18 @@ function FeedItem({
     const isLarge = post.cohort_level >= 2 && layoutType === 'grid';
     
     // States
-    const [liked, setLiked] = useState(false);
+    const liked = viewerLike ?? false;
     const [likePending, setLikePending] = useState(false);
     const [likeCount, setLikeCount] = useState(post.like_count || 0);
     const [flames, setFlames] = useState<{ id: number; x: number; y: number }[]>([]);
     const [showDoubleTapFlame, setShowDoubleTapFlame] = useState(false);
-    const [comments, setComments] = useState<any[]>([]);
+    const [comments, setComments] = useState<FeedComment[]>([]);
+    const [commentsLoaded, setCommentsLoaded] = useState(false);
+    const [commentsLoading, setCommentsLoading] = useState(false);
+    const [commentsError, setCommentsError] = useState(false);
+    const [commentCursor, setCommentCursor] = useState<CommentCursor | null>(null);
+    const [commentAddedCount, setCommentAddedCount] = useState(0);
+    const commentsRequest = useRef<AbortController | null>(null);
     const [commentText, setCommentText] = useState('');
     const [showComments, setShowComments] = useState(false);
     const [shareStatus, setShareStatus] = useState<string | null>(null);
@@ -63,39 +75,43 @@ function FeedItem({
     const lastTap = useRef<number>(0);
 
     useEffect(() => {
-        let cancelled = false;
-        setLiked(false);
         setLikeCount(post.like_count || 0);
-        const loadLike = async () => {
-            if (!user?.id) return;
-            const { data, error } = await supabase.from('post_interactions')
-                .select('id').eq('post_id', post.id).eq('user_id', user.id)
-                .eq('interaction_type', 'like').limit(1);
-            if (!cancelled && !error) setLiked(Boolean(data?.length));
-        };
-        void loadLike();
-        return () => { cancelled = true; };
-    }, [post.id, post.like_count, user?.id]);
+    }, [post.id, post.like_count]);
 
-    // Load RSVPs & Comments
     useEffect(() => {
-        const loadPostComments = async () => {
-            const { data: dbData, error } = await supabase
-                .from('post_comments')
-                .select('id,author_username,comment_text,created_at')
-                .eq('post_id', post.id)
-                .order('created_at', { ascending: false });
-            if (error) return;
-            setComments((dbData || []).map(comment => ({
-                id: comment.id,
-                author: comment.author_username.startsWith('@') ? comment.author_username : '@' + comment.author_username,
-                text: comment.comment_text,
-                created_at: comment.created_at
-            })));
-        };
+        setCommentAddedCount(0);
+    }, [post.id, post.comment_count]);
 
-        loadPostComments();
-    }, [post.id, post.content_type, user]);
+    useEffect(() => () => commentsRequest.current?.abort(), []);
+
+    async function loadComments(before: CommentCursor | null) {
+        if (commentsRequest.current) return;
+        const controller = new AbortController();
+        commentsRequest.current = controller;
+        setCommentsLoading(true);
+        setCommentsError(false);
+        try {
+            const result = await readFeedComments(supabase, post.id, before, controller.signal);
+            if (controller.signal.aborted) return;
+            setComments(previous => {
+                if (!before) return result.comments;
+                const existing = new Set(previous.map(row => row.id));
+                return [...previous, ...result.comments.filter(row => !existing.has(row.id))];
+            });
+            setCommentsLoaded(true);
+            setCommentCursor(result.hasMore ? result.comments.at(-1) ?? null : null);
+        } catch {
+            if (!controller.signal.aborted) setCommentsError(true);
+        } finally {
+            if (commentsRequest.current === controller) commentsRequest.current = null;
+            if (!controller.signal.aborted) setCommentsLoading(false);
+        }
+    }
+
+    function toggleComments() {
+        setShowComments(!showComments);
+        if (!showComments && !commentsLoaded) void loadComments(null);
+    }
 
     const handleLike = async (e?: React.MouseEvent) => {
         e?.stopPropagation();
@@ -104,6 +120,7 @@ function FeedItem({
             alert('Connecte-toi pour aimer cette publication.');
             return;
         }
+        if (viewerLike === null) return;
         setLikePending(true);
         try {
             if (liked) {
@@ -117,7 +134,7 @@ function FeedItem({
                 if (error) throw error;
             }
             // Mutation succeeded: do not tell the user it failed if the counter refresh fails.
-            setLiked(!liked);
+            onLikeChanged(!liked);
             const { data: updated, error: refreshError } = await supabase.from('posts')
                 .select('like_count').eq('id', post.id).single();
             if (!refreshError && updated) setLikeCount(updated.like_count ?? 0);
@@ -162,7 +179,7 @@ function FeedItem({
 
     const handleSendComment = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!commentText.trim() || !user) return;
+        if (!commentText.trim() || !user || !commentsLoaded || commentsLoading) return;
 
         try {
             const { data: profile, error: profileError } = await supabase.from('profiles').select('username').eq('id', user.id).single();
@@ -174,12 +191,8 @@ function FeedItem({
                 comment_text: commentText.trim()
             }).select('id,author_username,comment_text,created_at').single();
             if (error || !data) throw error || new Error('Commentaire non confirmé');
-            setComments(prev => [{
-                id: data.id,
-                author: data.author_username.startsWith('@') ? data.author_username : '@' + data.author_username,
-                text: data.comment_text,
-                created_at: data.created_at
-            }, ...prev]);
+            setComments(prev => [data as FeedComment, ...prev.filter(row => row.id !== data.id)]);
+            setCommentAddedCount(value => value + 1);
             setCommentText('');
         } catch (err) {
             alert('Le commentaire n’a pas été enregistré. Réessayez.');
@@ -314,7 +327,7 @@ function FeedItem({
                         {post.content_type !== 'convoy' && (
                             <div className="flex items-center gap-6 pt-2">
                                 <button onClick={handleLike}
-                                    disabled={likePending}
+                                    disabled={likePending || (!!user && viewerLike === null)}
                                     aria-pressed={liked}
                                     aria-label={liked ? 'Retirer le like' : 'Aimer la publication'} className="flex items-center gap-2 action-button text-white/50 hover:text-signal-orange transition-colors">
                                     <Heart className={clsx("h-5 w-5", liked && "fill-signal-orange text-signal-orange")} />
@@ -551,7 +564,7 @@ function FeedItem({
             <div className="p-4 border-t border-white/5 flex items-center gap-6 bg-white/[0.01]">
                 <button
                     onClick={handleLike}
-                                    disabled={likePending}
+                                    disabled={likePending || (!!user && viewerLike === null)}
                                     aria-pressed={liked}
                                     aria-label={liked ? 'Retirer le like' : 'Aimer la publication'}
                     className="flex items-center gap-2 group/btn relative action-button text-white/50 hover:text-signal-orange transition-colors"
@@ -587,14 +600,17 @@ function FeedItem({
                 </button>
 
                 <button 
-                    onClick={() => setShowComments(!showComments)}
+                    onClick={toggleComments}
+                    type="button"
+                    aria-expanded={showComments}
+                    aria-label="Commentaires"
                     className={clsx(
                         "flex items-center gap-2 group/btn transition-colors text-white/50 hover:text-white",
                         showComments && "text-white"
                     )}
                 >
                     <MessageCircle className="h-5 w-5" />
-                    <span className="text-xs font-mono font-bold">{comments.length}</span>
+                    <span className="text-xs font-mono font-bold">{Math.max((post.comment_count || 0) + commentAddedCount, comments.length)}</span>
                 </button>
 
                 <button
@@ -640,23 +656,36 @@ function FeedItem({
                         className="overflow-hidden border-t border-white/5 bg-black/20 p-4 space-y-4"
                     >
                         <div className="space-y-3 max-h-48 overflow-y-auto pr-1 custom-scrollbar">
-                            {comments.length === 0 ? (
-                                <p className="text-xs text-zinc-600 font-mono uppercase py-2">No comments yet. Rev the engine or write one!</p>
+                            {commentsLoading && !commentsLoaded ? (
+                                <p role="status" className="text-xs text-zinc-400">Chargement des commentaires…</p>
+                            ) : !commentsError && comments.length === 0 ? (
+                                <p className="text-xs text-zinc-400">Pas encore de commentaire.</p>
                             ) : (
                                 comments.map(c => (
                                     <div key={c.id} className="text-xs space-y-0.5">
                                         <div className="flex items-center gap-2">
-                                            <span className="font-bold text-white">{c.author}</span>
+                                            <span className="font-bold text-white">{c.author_username.startsWith('@') ? c.author_username : '@' + c.author_username}</span>
                                             <span className="text-[9px] text-zinc-500 font-mono">
                                                 {new Date(c.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                                             </span>
                                         </div>
-                                        <p className="text-text-dim pl-2 border-l border-white/5 leading-relaxed">{c.text}</p>
+                                        <p className="text-text-dim pl-2 border-l border-white/5 leading-relaxed">{c.comment_text}</p>
                                     </div>
                                 ))
                             )}
                         </div>
 
+                        {commentsError && (
+                            <button type="button" className="text-sm text-orange-300" onClick={() => void loadComments(commentCursor)}>
+                                Chargement impossible. Réessayer.
+                            </button>
+                        )}
+                        {commentCursor && !commentsError && (
+                            <button type="button" className="text-sm text-orange-300" disabled={commentsLoading}
+                                onClick={() => void loadComments(commentCursor)}>
+                                {commentsLoading ? 'Chargement…' : 'Commentaires précédents'}
+                            </button>
+                        )}
                         <form onSubmit={handleSendComment} className="flex gap-2">
                             <input
                                 type="text"
@@ -667,7 +696,7 @@ function FeedItem({
                             />
                             <button
                                 type="submit"
-                                disabled={!commentText.trim()}
+                                disabled={!commentText.trim() || !commentsLoaded || commentsLoading}
                                 className="px-3 bg-white/5 border border-white/10 hover:border-signal-orange/40 hover:bg-signal-orange/5 text-white disabled:opacity-50 text-xs font-bold rounded-xl transition-all uppercase tracking-wider font-mono"
                             >
                                 Post
@@ -684,8 +713,39 @@ export function Feed() {
     const [view, setView] = useState<'following' | 'discover' | 'vrooqtv'>('following');
     const [layoutType, setLayoutType] = useState<'social' | 'grid'>('social');
     const [activeTag, setActiveTag] = useState<string | null>(null);
-    const { user, loading: authLoading } = useAuth();
+    const { user, session, loading: authLoading } = useAuth();
     const { posts, loading, error, unpublishedCount, logView, refresh } = useFeed(user?.id);
+    const viewerId = user?.id;
+    const viewerSession = session?.access_token;
+    const [likeSnapshot, setLikeSnapshot] = useState<{ viewerId: string; posts: Post[]; session: string; ids: Set<string> | null } | null>(null);
+    const [likeRetry, setLikeRetry] = useState(0);
+    const currentLikes = likeSnapshot?.viewerId === viewerId && likeSnapshot?.posts === posts
+        && likeSnapshot?.session === viewerSession ? likeSnapshot : null;
+    const likeError = currentLikes?.ids === null;
+
+    useEffect(() => {
+        if (view !== 'following' || !viewerId || !viewerSession || !posts.length) return;
+        const controller = new AbortController();
+        void readViewerLikes(supabase, viewerId, posts.map(post => post.id), controller.signal)
+            .then(ids => {
+                if (!controller.signal.aborted) setLikeSnapshot({ viewerId, posts, session: viewerSession, ids });
+            })
+            .catch(() => {
+                if (!controller.signal.aborted) setLikeSnapshot({ viewerId, posts, session: viewerSession, ids: null });
+            });
+        return () => controller.abort();
+    }, [view, viewerId, viewerSession, posts, likeRetry]);
+
+    function updateViewerLike(postId: string, isLiked: boolean) {
+        setLikeSnapshot(previous => {
+            if (!previous?.ids || previous.viewerId !== viewerId || previous.posts !== posts
+                || previous.session !== viewerSession) return previous;
+            const ids = new Set(previous.ids);
+            if (isLiked) ids.add(postId);
+            else ids.delete(postId);
+            return { ...previous, ids };
+        });
+    }
 
     // Modal states
     const [selectedItem, setSelectedItem] = useState<any>(null);
@@ -852,11 +912,19 @@ export function Feed() {
                             </div>
                         ) : (
                             <>
-                                {filteredPosts.map((post, idx) => (
-                                    <React.Fragment key={post.id}>
+                                {likeError && <p role="status" className="text-sm text-orange-200">
+                                    Likes indisponibles. <button type="button" className="underline" onClick={() => {
+                                        setLikeSnapshot(null);
+                                        setLikeRetry(value => value + 1);
+                                    }}>Réessayer</button>
+                                </p>}
+                                {filteredPosts.map(post => (
+                                    <React.Fragment key={(viewerId || 'guest') + ':' + post.id}>
                                         <FeedItem 
                                             post={post} 
                                             layoutType={layoutType}
+                                            viewerLike={currentLikes?.ids?.has(post.id) ?? null}
+                                            onLikeChanged={value => updateViewerLike(post.id, value)}
                                             onView={logView} 
                                             onOpenDetails={() => {
                                                 setSelectedItem(post);
