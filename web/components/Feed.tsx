@@ -68,6 +68,8 @@ function FeedItem({
     const [commentAddedCount, setCommentAddedCount] = useState(0);
     const commentsRequest = useRef<AbortController | null>(null);
     const [commentText, setCommentText] = useState('');
+    const [commentSending, setCommentSending] = useState(false);
+    const commentSubmitInFlight = useRef(false);
     const [showComments, setShowComments] = useState(false);
     const [shareStatus, setShareStatus] = useState<string | null>(null);
 
@@ -179,7 +181,10 @@ function FeedItem({
 
     const handleSendComment = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!commentText.trim() || !user || !commentsLoaded || commentsLoading) return;
+        const message = commentText.trim();
+        if (!message || !user || !commentsLoaded || commentsLoading || commentSubmitInFlight.current) return;
+        commentSubmitInFlight.current = true;
+        setCommentSending(true);
 
         try {
             const { data: profile, error: profileError } = await supabase.from('profiles').select('username').eq('id', user.id).single();
@@ -188,14 +193,17 @@ function FeedItem({
                 post_id: post.id,
                 author_id: user.id,
                 author_username: profile.username,
-                comment_text: commentText.trim()
+                comment_text: message
             }).select('id,author_username,comment_text,created_at').single();
             if (error || !data) throw error || new Error('Commentaire non confirmé');
             setComments(prev => [data as FeedComment, ...prev.filter(row => row.id !== data.id)]);
             setCommentAddedCount(value => value + 1);
             setCommentText('');
-        } catch (err) {
+        } catch {
             alert('Le commentaire n’a pas été enregistré. Réessayez.');
+        } finally {
+            commentSubmitInFlight.current = false;
+            setCommentSending(false);
         }
     };
 
@@ -686,20 +694,21 @@ function FeedItem({
                                 {commentsLoading ? 'Chargement…' : 'Commentaires précédents'}
                             </button>
                         )}
-                        <form onSubmit={handleSendComment} className="flex gap-2">
+                        <form onSubmit={handleSendComment} aria-busy={commentSending} className="flex gap-2">
                             <input
                                 type="text"
                                 value={commentText}
                                 onChange={e => setCommentText(e.target.value)}
+                                disabled={commentSending}
                                 placeholder="Add to the conversation..."
                                 className="flex-1 px-3 py-2 bg-white/5 border border-white/10 rounded-xl text-xs text-white placeholder-text-muted focus:outline-none focus:border-signal-orange/40 transition-all font-semibold"
                             />
                             <button
                                 type="submit"
-                                disabled={!commentText.trim() || !commentsLoaded || commentsLoading}
+                                disabled={!commentText.trim() || !commentsLoaded || commentsLoading || commentSending}
                                 className="px-3 bg-white/5 border border-white/10 hover:border-signal-orange/40 hover:bg-signal-orange/5 text-white disabled:opacity-50 text-xs font-bold rounded-xl transition-all uppercase tracking-wider font-mono"
                             >
-                                Post
+                                {commentSending ? 'Envoi…' : 'Publier'}
                             </button>
                         </form>
                     </motion.div>
