@@ -723,23 +723,40 @@ export function Feed() {
         && likeSnapshot?.session === viewerSession ? likeSnapshot : null;
     const likeError = currentLikes?.ids === null;
 
+    const inFlightLikes = useRef<{ viewerId: string; session: string; postIds: Set<string>; changes: Map<string, boolean> } | null>(null);
     useEffect(() => {
         if (view !== 'following' || !viewerId || !viewerSession || !posts.length) return;
         const controller = new AbortController();
-        void readViewerLikes(supabase, viewerId, posts.map(post => post.id), controller.signal)
+        const postIds = new Set(posts.map(post => post.id));
+        const batch = { viewerId, session: viewerSession, postIds, changes: new Map<string, boolean>() };
+        inFlightLikes.current = batch;
+        function finish() {
+            if (inFlightLikes.current === batch) inFlightLikes.current = null;
+        }
+        void readViewerLikes(supabase, viewerId, [...postIds], controller.signal)
             .then(ids => {
-                if (!controller.signal.aborted) setLikeSnapshot({ viewerId, posts, session: viewerSession, ids });
+                if (controller.signal.aborted) return;
+                for (const [id, liked] of batch.changes) {
+                    if (liked) ids.add(id);
+                    else ids.delete(id);
+                }
+                setLikeSnapshot({ viewerId, posts, session: viewerSession, ids });
             })
             .catch(() => {
                 if (!controller.signal.aborted) setLikeSnapshot({ viewerId, posts, session: viewerSession, ids: null });
-            });
-        return () => controller.abort();
+            })
+            .finally(finish);
+        return () => { controller.abort(); finish(); };
     }, [view, viewerId, viewerSession, posts, likeRetry]);
 
     function updateViewerLike(postId: string, isLiked: boolean) {
+        const batch = inFlightLikes.current;
+        if (batch && batch.viewerId === viewerId && batch.session === viewerSession && batch.postIds.has(postId)) {
+            batch.changes.set(postId, isLiked);
+        }
         setLikeSnapshot(previous => {
-            if (!previous?.ids || previous.viewerId !== viewerId || previous.posts !== posts
-                || previous.session !== viewerSession) return previous;
+            if (!previous?.ids || previous.viewerId !== viewerId || previous.session !== viewerSession
+                || !previous.posts.some(post => post.id === postId)) return previous;
             const ids = new Set(previous.ids);
             if (isLiked) ids.add(postId);
             else ids.delete(postId);
