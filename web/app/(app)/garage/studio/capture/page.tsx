@@ -1,14 +1,43 @@
 'use client';
-import {useEffect,useRef,useState} from 'react';
+import {Suspense,useEffect,useRef,useState} from 'react';
 import Link from 'next/link';
-import {Camera,ArrowLeft,Download,CheckCircle2,Trash2} from 'lucide-react';
-const ANGLES=['Avant','Avant gauche','Profil gauche','Arrière gauche','Arrière','Arrière droit','Profil droit','Avant droit'];
+import {useSearchParams} from 'next/navigation';
+import {ArrowLeft,Download,CheckCircle2,Trash2} from 'lucide-react';
+import {CAPTURE_ANGLES as ANGLES,CAPTURE_CHECKS,captureReadiness} from '@/lib/studio-capture-review';
+import type {CaptureCheck} from '@/lib/studio-capture-review';
+// Marks where to stand around the car, as seen from above; the front is up.
+const CAMERA_POINTS=[[40,8],[14,13],[8,40],[14,67],[40,72],[66,67],[72,40],[66,13]] as const;
+function AngleGuide({slot}:{slot:number}){
+ const [x,y]=CAMERA_POINTS[slot];
+ return <svg viewBox="0 0 80 80" aria-hidden="true" className="h-[86%] max-h-24 w-[86%] max-w-24">
+  <circle cx="40" cy="40" r="32" fill="none" stroke="#52525b" strokeDasharray="2 3"/>
+  <path d={`M${x} ${y}L40 40`} stroke="#fdba74" strokeWidth="1.6" strokeDasharray="3 2"/>
+  <path d="M30 26Q30 19 36 19H44Q50 19 50 26V55Q50 61 44 61H36Q30 61 30 55Z" fill="#27272a" stroke="#a1a1aa" strokeWidth="1.5"/>
+  <path d="M34 32L40 26L46 32 M34 49H46" fill="none" stroke="#e4e4e7" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/>
+  <circle cx={x} cy={y} r="4.8" fill="#fb923c" stroke="#18181b" strokeWidth="1.4"/>
+ </svg>;
+}
 const LIMIT=48,MAX_BYTES=90*1024*1024;
 type Shot={id:string;slot:number|null;blob:Blob};
-function Preview({blob}:{blob:Blob}){
- const [url,setUrl]=useState('');
- useEffect(()=>{const u=URL.createObjectURL(blob);setUrl(u);return()=>URL.revokeObjectURL(u);},[blob]);
- return url?<img src={url} alt="Photo de capture" className="h-full w-full object-cover"/>:null;
+function Preview({blob,label}:{blob:Blob;label:string}){
+ const image=useRef<HTMLImageElement>(null);
+ useEffect(()=>{
+  const node=image.current;if(!node)return;
+  const url=URL.createObjectURL(blob);node.src=url;
+  return()=>{node.removeAttribute('src');URL.revokeObjectURL(url);};
+ },[blob]);
+ // Local blob already resized in the browser; no network/image optimizer is involved.
+ // eslint-disable-next-line @next/next/no-img-element
+ return <img ref={image} alt={label} className="h-full w-full object-contain"/>;
+}
+function ReviewDialog({shot,label,onClose}:{shot:Shot;label:string;onClose:()=>void}){
+ const dialog=useRef<HTMLDialogElement>(null);
+ useEffect(()=>{const node=dialog.current;if(node&&!node.open)node.showModal();},[]);
+ return <dialog ref={dialog} aria-labelledby="capture-review-title" onClose={onClose} className="m-auto w-[calc(100%-2rem)] max-w-3xl rounded-2xl border border-white/20 bg-[#1b1d21] p-4 text-white backdrop:bg-black/80">
+  <div className="flex items-center justify-between gap-2"><h2 id="capture-review-title" className="font-bold">{label}</h2><button type="button" onClick={()=>dialog.current?.close()} className="min-h-11 rounded-lg border border-white/20 px-4 text-sm">Fermer</button></div>
+  <div className="mt-3 h-[55vh] max-h-[520px] bg-black"><Preview blob={shot.blob} label={label}/></div>
+  <p className="mt-3 text-sm text-zinc-400">Vérifie les bords du véhicule, la netteté et ce qui est visible autour. Ferme puis remplace la photo si nécessaire.</p>
+ </dialog>;
 }
 async function jpeg(file:File){
  if(!file.type.startsWith('image/')||file.size>25*1024*1024)throw Error('Image non prise en charge ou supérieure à 25 Mo.');
@@ -38,10 +67,22 @@ async function zipFiles(files:{name:string;blob:Blob}[]){
  return new Blob([...parts,...central,end],{type:'application/zip'});
 }
 export default function CapturePage(){
- const [shots,setShots]=useState<Shot[]>([]),[busy,setBusy]=useState(false),[error,setError]=useState(''),[make,setMake]=useState(''),[model,setModel]=useState(''),[year,setYear]=useState('');
- useEffect(()=>{const params=new URLSearchParams(window.location.search);setMake((params.get('make')??'').slice(0,80));setModel((params.get('model')??'').slice(0,80));const y=params.get('year')??'';if(/^\d{4}$/.test(y))setYear(y);},[]);
+ return <Suspense fallback={<p role="status" className="text-sm text-zinc-400">Chargement du guide photo…</p>}><CaptureGuide/></Suspense>;
+}
+function CaptureGuide(){
+ const params=useSearchParams();
+ const [shots,setShots]=useState<Shot[]>([]),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const [make,setMake]=useState(()=>(params.get('make')??'').slice(0,80));
+ const [model,setModel]=useState(()=>(params.get('model')??'').slice(0,80));
+ const [year,setYear]=useState(()=>{const y=params.get('year')??'';return /^\d{4}$/.test(y)?y:'';});
  const lock=useRef(false),alive=useRef(true);useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
- const coverage=ANGLES.filter((_,i)=>shots.some(s=>s.slot===i)).length;
+ const [review,setReview]=useState<{key:string;checks:Partial<Record<CaptureCheck,boolean>>}>({key:'',checks:{}});
+ const [reviewShot,setReviewShot]=useState<{shot:Shot;label:string}|null>(null);
+ const readiness=captureReadiness(shots,{make,model,year},review);
+ const {coverage,nextSlot,canExport}=readiness;
+ function toggleReview(id:CaptureCheck,checked:boolean){
+  setReview(current=>({key:readiness.key,checks:{...(current.key===readiness.key?current.checks:{}),[id]:checked}}));
+ }
  const extra=shots.filter(s=>s.slot===null);
  async function add(files:File[],slot:number|null){
   if(lock.current||!files.length)return;lock.current=true;setBusy(true);setError('');
@@ -55,25 +96,51 @@ export default function CapturePage(){
   finally{lock.current=false;if(alive.current)setBusy(false);}
  }
  async function exportSet(){
-  if(lock.current||coverage!==8||!make.trim()||!model.trim())return;lock.current=true;setBusy(true);setError('');
+  if(lock.current||!canExport)return;lock.current=true;setBusy(true);setError('');
   try{
    const sorted=[...shots].sort((a,b)=>(a.slot??99)-(b.slot??99));
-   const entries=sorted.map((s,i)=>({name:'images/'+String(i+1).padStart(3,'0')+'.jpg',blob:s.blob,angle:s.slot===null?null:ANGLES[s.slot]}));
-   const manifest={schema:'vrooq.capture.v1',vehicle:{make:make.trim(),model:model.trim(),year:year.trim()||null},photos:entries.map(({name,angle})=>({file:name,angle})),purpose:'experimental-reconstruction',coverage:'user-declared',automaticQualityCheck:false};
+   const entries=sorted.map((s,i)=>({name:'images/'+String(i+1).padStart(3,'0')+'.jpg',blob:s.blob,angle:s.slot===null?null:ANGLES[s.slot].name}));
+   const manifest={schema:'vrooq.capture.v1',vehicle:{make:make.trim(),model:model.trim(),year:year.trim()||null},photos:entries.map(({name,angle})=>({file:name,angle})),purpose:'experimental-reconstruction',coverage:'user-declared',automaticQualityCheck:false,manualReview:{method:'user-checklist',confirmed:readiness.confirmed},reconstructionPerformed:false};
    const blob=await zipFiles([{name:'capture.json',blob:new Blob([JSON.stringify(manifest,null,2)],{type:'application/json'})},...entries]);
    if(!alive.current)return;const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='vrooq-capture.zip';a.click();window.setTimeout(()=>URL.revokeObjectURL(url),30000);
   }catch{if(alive.current)setError('Export impossible. Les photos restent dans cette page.');}finally{lock.current=false;if(alive.current)setBusy(false);}
  }
  return <main className="mx-auto max-w-5xl space-y-6 pb-24">
   <Link href="/garage/studio" className="inline-flex min-h-11 items-center gap-2 text-sm text-zinc-400"><ArrowLeft className="h-4 w-4"/> Studio</Link>
-  <header><p className="text-xs font-bold uppercase tracking-widest text-orange-400">VROOQ Scan Lab · Prototype privé</p><h1 className="mt-2 text-3xl font-black text-white sm:text-5xl">Capture ta vraie voiture.</h1><p className="mt-3 max-w-2xl text-sm leading-6 text-zinc-400">Prépare des photos pour un essai de reconstruction 3D. Aucun modèle n’est généré par cette page, et aucune image n’est envoyée au serveur.</p></header>
+  <header><p className="text-xs font-bold uppercase tracking-widest text-orange-400">VROOQ Scan Lab · Aperçu expérimental</p><h1 className="mt-2 text-3xl font-black text-white sm:text-5xl">Prépare les photos de ta voiture.</h1><p className="mt-3 max-w-2xl text-sm leading-6 text-zinc-400">Fais le tour de ta voiture, vérifie tes photos et exporte-les. Cette page ne reconstruit pas de modèle 3D, n’assemble pas de pièces et n’envoie aucune image au serveur.</p></header>
   <section className="space-y-3 rounded-2xl border border-white/10 bg-[#1b1d21] p-4"><h2 className="font-bold text-white">Identité du véhicule</h2><div className="grid gap-3 sm:grid-cols-3">{[{name:'Marque',v:make,set:setMake},{name:'Modèle / génération',v:model,set:setModel},{name:'Année (facultatif)',v:year,set:setYear}].map(f=><label key={f.name} className="text-xs text-zinc-300">{f.name}<input maxLength={80} disabled={busy} value={f.v} onChange={e=>f.set(e.target.value)} className="mt-1 block min-h-11 w-full rounded-xl border border-white/10 bg-[#242528] px-3 text-white"/></label>)}</div></section>
   <section className="space-y-3 rounded-2xl border border-white/10 bg-[#1b1d21] p-4"><h2 className="font-bold text-white">Avant de commencer</h2><p className="text-sm leading-6 text-zinc-300">Stationne dans un endroit sûr, à l’ombre ou sous un ciel couvert. Garde la voiture immobile, reste à distance constante et conserve le véhicule entier dans le cadre. Évite les personnes, plaques visibles, adresses et reflets forts. Les plaques doivent être masquées physiquement avant la prise de vue si possible.</p><p className="text-xs text-zinc-400">Les huit vues sont des repères de couverture, pas une garantie de reconstruction. Ajoute des photos intermédiaires avec recouvrement, puis des vues plus hautes. Les photos sont réencodées en JPEG, limitées à 2 048 px ; vérifie visuellement toute information sensible avant export.</p></section>
-  <section className="space-y-4"><div className="flex items-center justify-between"><h2 className="text-xl font-black text-white">Tour du véhicule</h2><span className="text-sm font-bold text-orange-300">{coverage}/8 vues</span></div><div className="h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full bg-orange-500" style={{width:coverage/8*100+'%'}}/></div>
-   <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{ANGLES.map((name,i)=>{const shot=shots.find(s=>s.slot===i);return <article key={name} className="overflow-hidden rounded-2xl border border-white/10 bg-[#1b1d21]"><div className="relative flex aspect-[4/3] items-center justify-center bg-[#242528]">{shot?<Preview blob={shot.blob}/>:<Camera className="h-8 w-8 text-zinc-500"/>}{shot&&<CheckCircle2 className="absolute right-2 top-2 h-6 w-6 rounded-full bg-black text-emerald-300"/>}</div><div className="space-y-2 p-3"><h3 className="text-xs font-bold text-white">{i+1}. {name}</h3><label className="flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-white/15 px-2 text-xs font-bold text-orange-300">{shot?'Remplacer':'Ajouter'}<input type="file" accept="image/*" capture="environment" disabled={busy} className="sr-only" onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void add([file],i);}}/></label>{shot&&<button type="button" disabled={busy} onClick={()=>setShots(s=>s.filter(x=>x.id!==shot.id))} className="min-h-11 text-xs text-zinc-400">Retirer</button>}</div></article>;})}</div>
+  <section className="space-y-4">
+   <div className="flex items-center justify-between"><h2 className="text-xl font-black text-white">Tour du véhicule</h2><span className="text-sm font-bold text-orange-300">{coverage}/{ANGLES.length} vues</span></div>
+   <div role="progressbar" aria-label="Vues repères ajoutées" aria-valuenow={coverage} aria-valuemin={0} aria-valuemax={ANGLES.length} className="h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full bg-orange-500" style={{width:coverage/ANGLES.length*100+'%'}}/></div>
+   <p role="status" className="text-sm text-zinc-300">{nextSlot!==null?<><strong>Prochaine vue conseillée : {ANGLES[nextSlot].name}.</strong> {ANGLES[nextSlot].hint}</>:'Les huit repères sont présents. Ouvre les aperçus pour les vérifier avant l’export.'}</p>
+   <p className="text-xs text-zinc-400">Sur les schémas vus du dessus, le point orange indique où te placer ; la flèche désigne l’avant.</p>
+   <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{ANGLES.map(({name,hint},i)=>{
+    const shot=shots.find(s=>s.slot===i),label='Vue : '+name;
+    return <article key={name} className={'min-w-0 overflow-hidden rounded-2xl border bg-[#1b1d21] '+(nextSlot===i?'border-orange-500/60':'border-white/10')}>
+     <div className="relative flex aspect-[4/3] items-center justify-center bg-[#242528]">
+      {shot?<button type="button" aria-label={'Examiner en entier : '+name} onClick={()=>setReviewShot({shot,label})} className="absolute inset-0 h-full w-full focus-visible:outline-2 focus-visible:outline-orange-400"><Preview blob={shot.blob} label={label}/></button>:<AngleGuide slot={i}/>}
+      {shot&&<CheckCircle2 aria-hidden className="pointer-events-none absolute right-2 top-2 h-6 w-6 rounded-full bg-black text-emerald-300"/>}
+     </div>
+     <div className="space-y-2 p-3"><h3 className="text-xs font-bold text-white">{i+1}. {name}</h3><p className="text-xs text-zinc-400">{hint}</p>
+      <div className="grid gap-2">
+       <label className="flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-white/15 px-2 text-xs focus-within:ring-2 focus-within:ring-orange-400 font-bold text-orange-300">{shot?'Reprendre':'Prendre la photo'}<input type="file" aria-label={'Prendre une photo : '+name} accept="image/*" capture="environment" disabled={busy} className="sr-only" onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void add([file],i);}}/></label>
+       <label className="flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-white/15 px-2 text-xs focus-within:ring-2 focus-within:ring-orange-400 font-bold text-zinc-300">{shot?'Remplacer depuis la galerie':'Choisir dans la galerie'}<input type="file" aria-label={'Choisir une photo : '+name} accept="image/*" disabled={busy} className="sr-only" onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void add([file],i);}}/></label>
+      </div>
+      {shot&&<button type="button" disabled={busy} onClick={()=>setShots(s=>s.filter(x=>x.id!==shot.id))} className="min-h-11 text-xs text-zinc-400">Retirer</button>}
+     </div>
+    </article>;
+   })}</div>
   </section>
-  <section className="space-y-3 rounded-2xl border border-white/10 p-4"><h2 className="font-bold text-white">Vues supplémentaires · {extra.length}/40</h2><p className="text-sm text-zinc-400">Objectif d’essai : 30 à 48 images au total. Ajoute les vues intermédiaires et les détails, sans changer le véhicule.</p><label className="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-orange-500/40 px-4 text-sm font-bold text-orange-300">Ajouter des photos<input type="file" accept="image/*" multiple disabled={busy||extra.length>=40} className="sr-only" onChange={e=>{const files=Array.from(e.target.files??[]);e.target.value='';if(files.length+extra.length>40){setError('40 vues supplémentaires maximum.');return;}void add(files,null);}}/></label><div className="grid grid-cols-4 gap-2 sm:grid-cols-8">{extra.map(s=><div key={s.id} className="relative aspect-square overflow-hidden rounded-lg bg-white/5"><Preview blob={s.blob}/><button type="button" aria-label="Retirer la photo" disabled={busy} onClick={()=>setShots(a=>a.filter(x=>x.id!==s.id))} className="absolute right-0 top-0 flex h-9 w-9 items-center justify-center rounded-bl-lg bg-black/80 text-white"><Trash2 className="h-4 w-4"/></button></div>)}</div></section>
+  <section className="space-y-3 rounded-2xl border border-white/10 p-4"><h2 className="font-bold text-white">Vues supplémentaires · {extra.length}/40</h2><p className="text-sm text-zinc-400">Pour un lot plus dense, tourne autour de la voiture par petits pas, vise des photos qui se recouvrent d’environ deux tiers et ajoute un second tour légèrement plus haut. Les gros plans et l’intérieur sont à garder séparés du tour extérieur. {readiness.remainingForDense>0?'Encore '+readiness.remainingForDense+' photos pour atteindre le repère de 30.':'Repère de 30 photos atteint ; la qualité n’est pas vérifiée automatiquement.'}</p><label className="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-orange-500/40 px-4 text-sm font-bold text-orange-300">Ajouter des photos<input type="file" accept="image/*" multiple disabled={busy||extra.length>=40} className="sr-only" onChange={e=>{const files=Array.from(e.target.files??[]);e.target.value='';if(files.length+extra.length>40){setError('40 vues supplémentaires maximum.');return;}void add(files,null);}}/></label><div className="grid grid-cols-4 gap-2 sm:grid-cols-8">{extra.map((s,i)=>{const label='Vue extérieure supplémentaire '+(i+1);return <div key={s.id} className="relative aspect-square overflow-hidden rounded-lg bg-white/5"><button type="button" aria-label={'Examiner : '+label} className="h-full w-full" onClick={()=>setReviewShot({shot:s,label})}><Preview blob={s.blob} label={label}/></button><button type="button" aria-label={'Retirer : '+label} disabled={busy} onClick={()=>setShots(a=>a.filter(x=>x.id!==s.id))} className="absolute right-0 top-0 flex h-9 w-9 items-center justify-center rounded-bl-lg bg-black/80 text-white"><Trash2 className="h-4 w-4"/></button></div>;})}</div></section>
+  <fieldset disabled={busy||coverage!==ANGLES.length} className="space-y-3 rounded-2xl border border-white/10 p-4">
+   <legend className="font-bold text-white">Vérification manuelle · {readiness.confirmed.length}/{CAPTURE_CHECKS.length}</legend>
+   <p className="text-sm text-zinc-400">{coverage!==ANGLES.length?'Ajoute les huit vues pour vérifier le lot.':'Ouvre les photos en plein cadre avant de confirmer. Si tu remplaces une image ou modifies le véhicule, ces confirmations sont réinitialisées.'}</p>
+   {CAPTURE_CHECKS.map(check=><label key={check.id} className="flex min-h-11 items-start gap-3 py-2 text-sm leading-6 text-zinc-300"><input type="checkbox" className="mt-1 h-5 w-5 shrink-0 accent-orange-500" checked={readiness.checks[check.id]===true} onChange={e=>toggleReview(check.id,e.target.checked)}/>{check.label}</label>)}
+  </fieldset>
+  {reviewShot&&<ReviewDialog shot={reviewShot.shot} label={reviewShot.label} onClose={()=>setReviewShot(null)}/>}
+
   {error&&<p role="alert" className="text-sm text-amber-200">{error}</p>}
-  <section className="space-y-3 rounded-2xl border border-orange-500/30 bg-[#1b1d21] p-5"><h2 className="font-bold text-white">Jeu de capture expérimental · {shots.length} photos</h2><p className="text-sm text-zinc-400">Export ZIP des JPEG et du manifeste des angles. Pour une reconstruction, un moteur externe et une validation des résultats sont encore nécessaires. Les huit repères peuvent être exportés même si la couverture dense est insuffisante.</p><button type="button" disabled={busy||coverage!==8||!make.trim()||!model.trim()} onClick={()=>void exportSet()} className="flex min-h-12 items-center gap-2 rounded-xl bg-orange-500 px-5 font-bold text-black disabled:opacity-40"><Download className="h-4 w-4"/>{busy?'Traitement…':'Exporter les photos et le manifeste'}</button><p className="text-xs text-zinc-400">Les photos restent dans la mémoire de cette page. Exporte avant de quitter ou de recharger.</p></section>
+  <section className="space-y-3 rounded-2xl border border-orange-500/30 bg-[#1b1d21] p-5"><h2 className="font-bold text-white">Export du dossier photo · {shots.length} photos</h2><p className="text-sm text-zinc-400">Le ZIP contient les JPEG, les angles déclarés et ta vérification manuelle, pas un modèle 3D. Il faut les huit repères, la marque, le modèle et les trois confirmations. L’année est facultative (quatre chiffres). Le repère indicatif de 30 photos ne bloque pas l’export.</p><button type="button" disabled={busy||!canExport} onClick={()=>void exportSet()} className="flex min-h-12 items-center gap-2 rounded-xl bg-orange-500 px-5 font-bold text-black disabled:opacity-40"><Download className="h-4 w-4"/>{busy?'Traitement…':'Exporter les photos et le manifeste'}</button><p className="text-xs text-zinc-400">Les photos restent dans la mémoire de cette page. Exporte avant de quitter ou de recharger.</p></section>
  </main>;
 }
