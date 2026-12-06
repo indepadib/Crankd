@@ -7,6 +7,13 @@ import { ActivationGuide } from '@/components/ActivationGuide';
 import { SessionHealthNotice } from '@/components/SessionHealthNotice';
 import { useAuth } from '@/context/AuthProvider';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+
+const PARTS_FOCUS_ROUTES = new Set([
+    '/marketplace/parts/request',
+    '/marketplace/parts/inbox',
+    '/marketplace/parts/requests',
+]);
 
 export default function AppLayout({
     children,
@@ -14,16 +21,17 @@ export default function AppLayout({
     children: React.ReactNode
 }) {
     const { authError,user,loading,recovering } = useAuth();
+    const partsFocus = PARTS_FOCUS_ROUTES.has(usePathname());
     return (
         <div className="min-h-screen bg-carbon text-text-main">
             {/* Desktop Sidebar */}
             <Sidebar />
 
             {/* Mobile Bottom Dock */}
-            <Dock />
+            {!partsFocus && <Dock />}
 
             {/* Show once per signed-in member; replay with the help icon. */}
-            <ActivationGuide />
+            {!partsFocus && <ActivationGuide />}
 
             <SessionHealthNotice />
 
