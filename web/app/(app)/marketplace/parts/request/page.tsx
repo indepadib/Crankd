@@ -32,6 +32,8 @@ function RequestContent(){
   const [partName,setPartName]=useState('');
   const [city,setCity]=useState('');
   const [saving,setSaving]=useState(false);
+  const sendInFlight=useRef(false);
+  const requestKeys=useRef(new Map<string,string>());
   const [error,setError]=useState('');
   const [specLoading,setSpecLoading]=useState(false);
   const revision=useRef(0);
@@ -83,7 +85,7 @@ function RequestContent(){
 
   async function submit(event:FormEvent<HTMLFormElement>){
     event.preventDefault();
-    if(!user||saving||specLoading)return;
+    if(!user||sendInFlight.current||specLoading)return;
     const form=new FormData(event.currentTarget);
     const quantity=Number(form.get('quantity')||1);
     const condition=String(form.get('condition')||'any');
@@ -95,23 +97,39 @@ function RequestContent(){
       (yearNumber!==null&&(!Number.isInteger(yearNumber)||yearNumber<1950||yearNumber>new Date().getFullYear()+2))){
       setError('Complète la voiture, la catégorie, la pièce et la ville.');return;
     }
+    const payload={
+      buyer_id:user.id,vehicle_id:vehicleId||null,make:make.trim(),model:model.trim(),year:yearNumber,
+      fuel_type:fuel||null,engine_code:engineCode.trim()||null,
+      category,part_name:partName.trim(),oem_reference:oem||null,
+      quantity,desired_condition:condition,buyer_city:city.trim(),details:notes,status:'open',
+    };
+    const signature=JSON.stringify(payload);
+    sendInFlight.current=true;
     setError('');setSaving(true);
     try{
       const {data:identity,error:sessionError}=await supabase.auth.getUser();
       if(sessionError||identity.user?.id!==user.id)throw new Error('Reconnecte-toi pour demander un devis.');
-      const {error:insertError}=await supabase.from('part_requests').insert({
-        buyer_id:user.id,client_request_id:crypto.randomUUID(),
-        vehicle_id:vehicleId||null,make:make.trim(),model:model.trim(),year:yearNumber,
-        fuel_type:fuel||null,engine_code:engineCode.trim()||null,
-        category,part_name:partName.trim(),oem_reference:oem||null,
-        quantity,desired_condition:condition,buyer_city:city.trim(),details:notes,status:'open',
-      });
-      if(insertError)throw insertError;
+      let requestId=requestKeys.current.get(signature);
+      if(!requestId){
+        requestId=crypto.randomUUID();
+        requestKeys.current.set(signature,requestId);
+      }
+      const {error:insertError}=await supabase.from('part_requests').insert({...payload,client_request_id:requestId});
+      if(insertError){
+        if(insertError.code!=='23505')throw insertError;
+        // Recover only if this exact request is already visible to its buyer.
+        const {data:record,error:lookupError}=await supabase.from('part_requests')
+          .select('id').eq('buyer_id',user.id).eq('client_request_id',requestId).maybeSingle();
+        if(lookupError||!record?.id)throw insertError;
+      }
       router.push('/marketplace/parts/requests?new=1');
     }catch(cause){
-      const msg=cause instanceof Error?cause.message:'Demande impossible.';
-      setError(msg.includes('duplicate')?'Cette demande semble déjà enregistrée. Consulte « Mes demandes ».':msg);
-    }finally{setSaving(false);}
+      const msg=cause instanceof Error?cause.message:'Demande non confirmée. Réessaie avec les mêmes informations ou consulte « Mes demandes ».';
+      setError(msg);
+    }finally{
+      sendInFlight.current=false;
+      setSaving(false);
+    }
   }
 
   return <div className="mx-auto max-w-3xl space-y-7 pb-20">

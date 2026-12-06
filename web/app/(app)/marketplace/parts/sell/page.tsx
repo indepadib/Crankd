@@ -27,6 +27,11 @@ export default function SellOnVrooq() {
   const { user, loading: authLoading } = useAuth();
   const [seller, setSeller] = useState<Seller | null>(null);
   const [specialtyCount,setSpecialtyCount]=useState<number|null>(null);
+  const [pendingRfqs, setPendingRfqs] = useState<{sellerId: string; count: number} | null>(null);
+  const sellerId = user?.id;
+  const eligibleForRfqs = Boolean(sellerId && seller?.seller_id === sellerId &&
+    seller?.status === 'active' && specialtyCount && specialtyCount > 0);
+  const pendingCount = eligibleForRfqs && pendingRfqs?.sellerId === sellerId ? pendingRfqs?.count : null;
   const [loading, setLoading] = useState(true);
   const [serviceError, setServiceError] = useState('');
   const [error, setError] = useState('');
@@ -62,6 +67,30 @@ export default function SellOnVrooq() {
     });
     return () => { mounted = false; };
   }, [user]);
+
+  useEffect(() => {
+    if (!sellerId || !eligibleForRfqs) return;
+    const accountId = sellerId;
+    let active = true;
+    let inFlight = false;
+    async function refreshPending() {
+      if (!active || inFlight) return;
+      inFlight = true;
+      try {
+        const { data, error } = await supabase.rpc('count_pending_seller_rfqs');
+        if (active) setPendingRfqs(!error && typeof data === 'number' && Number.isSafeInteger(data) && data >= 0
+          ? { sellerId: accountId, count: data } : null);
+      } catch {
+        if (active) setPendingRfqs(null);
+      } finally { inFlight = false; }
+    }
+    void refreshPending();
+    window.addEventListener('focus', refreshPending);
+    return () => {
+      active = false;
+      window.removeEventListener('focus', refreshPending);
+    };
+  }, [eligibleForRfqs, sellerId]);
 
   async function register(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -142,7 +171,11 @@ export default function SellOnVrooq() {
                 <Link href="/marketplace/parts/new" className="rounded-xl bg-orange-500 px-4 py-3 text-sm font-black text-black hover:bg-orange-400">Publier une pièce</Link>
                 <Link href="/marketplace/parts/mine" className="rounded-xl border border-white/20 px-4 py-3 text-sm text-white hover:bg-white/10">Mes annonces</Link>
                 <Link href="/marketplace/parts/specialties" className="rounded-xl border border-white/20 px-4 py-3 text-sm text-white hover:bg-white/10">Mes spécialités</Link>
-                <Link href="/marketplace/parts/inbox" className="rounded-xl border border-orange-500/30 px-4 py-3 text-sm font-bold text-orange-300 hover:bg-orange-500/10">Demandes de pièces / devis</Link>
+                <Link href="/marketplace/parts/inbox" className="rounded-xl border border-orange-500/30 px-4 py-3 text-sm font-bold text-orange-300 hover:bg-orange-500/10">Demandes de pièces / devis
+                  {typeof pendingCount === 'number' && pendingCount > 0 && (
+                    <span className="ml-2 whitespace-nowrap rounded-full bg-orange-500 px-2 py-0.5 font-black text-black">{pendingCount} à traiter</span>
+                  )}
+                </Link>
               </div>
             </div>
           )}
