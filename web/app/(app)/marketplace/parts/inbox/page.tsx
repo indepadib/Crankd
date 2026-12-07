@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, ArrowRight, ClipboardList, RefreshCw, Send, Settings2, } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -21,6 +21,7 @@ export default function SellerRFQInbox(){
   const [error,setError]=useState('');
   const [formError,setFormError]=useState('');
   const [saving,setSaving]=useState<string|null>(null);
+  const quoteInFlight=useRef(false);
   const [openQuote,setOpenQuote]=useState<string|null>(null);
   const [refetch,setRefetch]=useState(0);
   const [onlyUnquoted,setOnlyUnquoted]=useState(true);
@@ -59,7 +60,7 @@ export default function SellerRFQInbox(){
   }),[requests,quoted,onlyUnquoted,search]);
   async function sendQuote(event:FormEvent<HTMLFormElement>,requestId:string){
     event.preventDefault();
-    if(!user||!shop||saving||quoted.has(requestId))return;
+    if(!user||shop?.status!=='active'||quoteInFlight.current||quoted.has(requestId))return;
     const form=new FormData(event.currentTarget);
     const price=Number(form.get('price_mad')||0);
     const shippingRaw=String(form.get('shipping_fee')||'').trim();
@@ -77,6 +78,7 @@ export default function SellerRFQInbox(){
        !['new','used','refurbished'].includes(condition)){
       setFormError('Vérifie prix en DH, disponibilité, état, coût de transport et commentaire.');return;
     }
+    quoteInFlight.current=true;
     setFormError('');setSaving(requestId);
     try{
       const {data:identity,error:authFailure}=await supabase.auth.getUser();
@@ -86,10 +88,22 @@ export default function SellerRFQInbox(){
         price_mad:price,shipping_fee_mad:shipping,availability_days:delay,
         part_condition:condition,part_reference:reference||null,message,quote_status:'sent',
       }).select('id,request_id,price_mad').single();
-      if(quoteError||!data)throw quoteError||new Error('Enregistrement non confirmé.');
-      setSent(previous=>[...previous,data as ExistingQuote]);setOpenQuote(null);
-    }catch(cause){setFormError(cause instanceof Error?cause.message:'Le devis n’a pas pu être envoyé.');}
-    finally{setSaving(null);}
+      let confirmed=data as ExistingQuote|null;
+      if(quoteError||!confirmed){
+        // An interrupted response can hide a successful insert. Read only this seller's offer.
+        const {data:existing,error:lookupError}=await supabase.from('part_quotes')
+          .select('id,request_id,price_mad').eq('seller_id',user.id).eq('request_id',requestId).maybeSingle();
+        if(lookupError||!existing){
+          if(quoteError?.code==='42501')throw new Error('Ce devis n’est plus autorisé. Actualise les demandes et vérifie que ta boutique est active.');
+          throw new Error('Envoi non confirmé. Tu peux réessayer sans créer de doublon ou actualiser les demandes.');
+        }
+        confirmed=existing as ExistingQuote;
+      }
+      const confirmedQuote=confirmed;
+      setSent(previous=>previous.some(q=>q.request_id===requestId)?previous:[...previous,confirmedQuote]);
+      setOpenQuote(current=>current===requestId?null:current);
+    }catch(cause){setFormError(cause instanceof Error?cause.message:'Envoi non confirmé. Actualise les demandes avant de réessayer.');}
+    finally{quoteInFlight.current=false;setSaving(null);}
   }
   return <div className="mx-auto max-w-4xl space-y-7 pb-20">
     <Link href="/marketplace/parts/sell" className="inline-flex items-center gap-2 text-sm text-zinc-400 hover:text-white"><ArrowLeft className="h-4 w-4"/> Ma boutique</Link>
