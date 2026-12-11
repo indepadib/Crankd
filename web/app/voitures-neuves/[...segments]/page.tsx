@@ -7,7 +7,31 @@ import type {Version} from '@/lib/new-car-catalog';
 export const dynamic='force-dynamic';
 type Props={params:Promise<{segments:string[]}>};
 const money=(n:number)=>new Intl.NumberFormat('fr-MA',{maximumFractionDigits:0}).format(n)+' DH';
-async function getPage…489 tokens truncated…crumbList',itemListElement:names.map((x,i)=>({'@type':'ListItem',position:i+1,name:x.name,item:x.url}))};
+async function getPage(params:Props['params']){
+ const {segments:[slug,key,...extra]}=await params;
+ const card=findCard(slug);if(!card||extra.length)notFound();
+ const spec=key?findTrim(card,key):undefined;if(key&&!spec)notFound();
+ const versions=await getSeoVersions(slug);
+ const active=spec?versions.find(x=>x.name===spec.name):undefined;if(spec&&!active)notFound();
+ return {card,versions,active,path:cardPath(card,key)};
+}
+export async function generateMetadata({params}:Props):Promise<Metadata>{
+ const p=await getPage(params);
+ const title=p.active?`${p.card.label} ${p.active.name} : fiche Maroc`:p.card.title;
+ const description=p.active?`Motorisation, caractéristiques vérifiées et source marocaine de la version ${p.active.name}.`:p.card.body;
+ return {title:`${title} | VROOQ`,description,alternates:{canonical:origin+p.path},openGraph:{type:'website',locale:'fr_MA',title,description,url:origin+p.path}};
+}
+function Price({v}:{v:Version}){
+ const p=positivePrice(v.price_mad),source=safeSource(v.source_url);
+ return <><p>{p===null?'Prix non vérifié au Maroc':`Prix de la configuration de référence : ${money(p)}`}</p>{v.verified_at&&<p>Source consultée le <time dateTime={v.verified_at.slice(0,10)}>{v.verified_at.slice(0,10)}</time>. Prix final et stock à confirmer.</p>}{source&&<p><a className="underline" href={source}>Source officielle de la version</a></p>}</>;
+}
+export default async function ModelPage({params}:Props){
+ const {card,versions,active,path}=await getPage(params);
+ const peerSlug=card.slug==='renault-clio'?'renault-nouvelle-clio':card.slug==='renault-nouvelle-clio'?'renault-clio':null;
+ const peer=peerSlug?findCard(peerSlug):undefined;
+ const other=peer&&!active?(await getSeoVersions(peer.slug))[0]:undefined;
+ const names=[{name:'Voitures neuves',url:origin+catalogPath},{name:card.label,url:origin+cardPath(card)},...(active?[{name:active.name,url:origin+path}]:[])];
+ const crumbs={'@type':'BreadcrumbList',itemListElement:names.map((x,i)=>({'@type':'ListItem',position:i+1,name:x.name,item:x.url}))};
  const entity={'@type':'Vehicle',name:active?`${card.label} ${active.name}`:card.label,brand:{'@type':'Brand',name:card.brand},model:card.label,url:origin+path,...(active?.model_year?{vehicleModelDate:String(active.model_year)}:{}),...(active?.fuel?{fuelType:active.fuel}:{}),...(active?.gearbox?{vehicleTransmission:active.gearbox}:{})};
  const own=versions[0],p=positivePrice(own?.price_mad??null),q=positivePrice(other?.price_mad??null);
  return <main lang="fr" className="mx-auto max-w-4xl space-y-5 p-6 text-white">
