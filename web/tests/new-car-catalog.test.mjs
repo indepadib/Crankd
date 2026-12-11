@@ -66,7 +66,7 @@ test('same price / same version count uses stable fallback, unknown prices last,
 });
 
 test('real catalogue page calls the same tested entry point and surfaces errors',()=>{
- const page=readFileSync(new URL('../app/(app)/voitures-neuves/page.tsx',import.meta.url),'utf8');
+ const page=readFileSync(new URL('../components/NewCarCatalogClient.tsx',import.meta.url),'utf8');
  assert.match(page,/loadMoroccoNewCars\(supabase\)/);
  assert.match(page,/Impossible de vérifier le catalogue Maroc/);
  assert.doesNotMatch(page,/supabase\.from\('new_car_models'\)/);

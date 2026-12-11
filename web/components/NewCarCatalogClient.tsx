@@ -35,12 +35,12 @@ export default function NewCarsPage(){
   const visible=useMemo(()=>selectCatalogModels(models,brandNames,versionIndex,
     {query,brand,segment,sort,onlyPriced}),[models,brandNames,versionIndex,query,brand,segment,sort,onlyPriced]);
   const compare=versions.filter(v=>selected.includes(v.id));
-  return <main className="mx-auto max-w-7xl pb-36 text-white">
+  return <section className="mx-auto max-w-7xl pb-36 text-white">
     <section className="relative overflow-hidden rounded-[2rem] border border-white/10 bg-gradient-to-br from-zinc-800 via-zinc-950 to-black px-6 py-12 md:px-12 md:py-16">
       <div className="pointer-events-none absolute -right-20 -top-32 h-96 w-96 rounded-full bg-orange-500/10 blur-3xl"/>
       <div className="relative max-w-3xl">
         <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-2 text-xs font-semibold tracking-wide text-zinc-300"><CarFront size={15}/> VROOQ AUTO · MAROC</div>
-        <h1 className="text-4xl font-black leading-[1.08] tracking-[-.045em] md:text-6xl">La bonne voiture.<br/><span className="text-orange-400">La bonne version.</span></h1>
+        <h2 className="text-4xl font-black leading-[1.08] tracking-[-.045em] md:text-6xl">La bonne voiture.<br/><span className="text-orange-400">La bonne version.</span></h2>
         <p className="mt-6 max-w-2xl text-base leading-7 text-zinc-400">Explorez les marques, modèles et finitions du marché marocain. Chaque tarif publié doit être daté et relié à une source. Aucune fausse remise, aucun prix inventé.</p>
         <div className="mt-8 grid max-w-xl grid-cols-3 gap-3 border-t border-white/10 pt-6">
           <div><strong className="block text-2xl font-black">{brands.length}</strong><span className="text-xs text-zinc-500">Marques référencées</span></div>
@@ -67,5 +67,5 @@ export default function NewCarsPage(){
     </section>
     {selected.length>0&&<section className="fixed bottom-20 left-1/2 z-30 w-[calc(100%-2rem)] max-w-3xl -translate-x-1/2 rounded-2xl border border-orange-500/30 bg-zinc-900 p-4 shadow-2xl md:bottom-6"><div className="flex items-center justify-between gap-3"><div><p className="text-sm font-bold">Comparateur · {selected.length}/3 versions</p><p className="text-xs text-zinc-400">{compare.map(v=>v.name).join(' · ')}</p></div><button onClick={()=>setSelected([])} className="text-xs text-zinc-400 underline">Effacer</button></div><div className="mt-3 grid gap-2 sm:grid-cols-3">{compare.map(v=><div key={v.id} className="rounded-xl bg-white/5 p-3 text-xs"><p className="font-bold">{brandName(modelById(v.model_id)?.brand_id||'')} {modelById(v.model_id)?.name}</p><p className="mt-1 text-zinc-400">{v.name}</p><p className="mt-2 font-bold">{money(v.price_mad)}</p><p className="mt-1 text-zinc-400">{v.power_hp?v.power_hp+' ch · ':''}{v.fuel||'Motorisation à compléter'}</p></div>)}</div></section>}
     <footer className="mt-12 border-t border-white/10 pt-6 text-xs leading-6 text-zinc-500">Les versions publiées nécessitent une source vérifiable. Les prix et disponibilités peuvent changer sans préavis ; confirmer le devis auprès du distributeur. VROOQ ne reproduit pas les bases propriétaires de tiers.</footer>
-  </main>;
+  </section>;
 }

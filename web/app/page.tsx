@@ -226,6 +226,7 @@ export default function Home() {
                                 <Link href="/start" className="inline-flex items-center gap-2 text-sm font-bold text-orange-400 hover:text-orange-300">
                                     Explorer VROOQ <ArrowRight className="h-4 w-4" />
                                 </Link>
+                                <Link href="/voitures-neuves" className="block text-sm font-bold text-orange-300 hover:underline">Voitures neuves au Maroc : comparer les versions</Link>
                             </div>
                         </div>
 
