@@ -37,16 +37,22 @@ export default function SellerRFQInbox(){
       setShop(seller.data||null);setSpecialties(skills.count||0);
       if(seller.error||skills.error){setError('Impossible de vérifier ton espace professionnel.');setLoaded(true);return;}
       if(seller.data?.status!=='active'||!skills.count){setLoaded(true);return;}
-      const [req,quotes]=await Promise.all([
-        supabase.from('part_requests')
-          .select('id,make,model,year,category,part_name,fuel_type,engine_code,oem_reference,quantity,buyer_city,details,desired_condition,created_at,status')
-          .eq('status','open').neq('buyer_id',user.id).order('created_at',{ascending:false}).limit(100),
-        supabase.from('part_quotes').select('id,request_id,price_mad').eq('seller_id',user.id).limit(200),
-      ]);
+      const req=await supabase.from('part_requests')
+        .select('id,make,model,year,category,part_name,fuel_type,engine_code,oem_reference,quantity,buyer_city,details,desired_condition,created_at,status')
+        .eq('status','open').neq('buyer_id',user.id).order('created_at',{ascending:false}).order('id',{ascending:false}).limit(100);
       if(!mounted)return;
-      setRequests((req.data||[]) as RFQ[]);
+      if(req.error){
+        setRequests([]);setSent([]);setError('Impossible de charger les demandes.');setLoaded(true);return;
+      }
+      const visible=(req.data||[]) as RFQ[];
+      const ids=visible.map(request=>request.id);
+      const quotes=ids.length
+        ? await supabase.from('part_quotes').select('id,request_id,price_mad').eq('seller_id',user.id).in('request_id',ids).limit(ids.length)
+        : {data:[],error:null};
+      if(!mounted)return;
+      setRequests(visible);
       setSent((quotes.data||[]) as ExistingQuote[]);
-      setError(req.error||quotes.error?'Impossible de charger toutes les demandes et devis.':'');
+      setError(quotes.error?'Impossible de vérifier les devis déjà envoyés. Actualise avant de proposer une offre.':'');
       setLoaded(true);
     })();
     return()=>{mounted=false;};
@@ -59,7 +65,7 @@ export default function SellerRFQInbox(){
   }),[requests,quoted,onlyUnquoted,search]);
   async function sendQuote(event:FormEvent<HTMLFormElement>,requestId:string){
     event.preventDefault();
-    if(!user||!shop||saving||quoted.has(requestId))return;
+    if(!user||!shop||!loaded||error||saving||quoted.has(requestId))return;
     const form=new FormData(event.currentTarget);
     const price=Number(form.get('price_mad')||0);
     const shippingRaw=String(form.get('shipping_fee')||'').trim();
@@ -109,12 +115,12 @@ export default function SellerRFQInbox(){
       <Link href="/marketplace/parts/specialties" className="mt-4 inline-flex rounded-xl bg-orange-500 px-4 py-3 font-bold text-black">Définir mes catégories</Link>
     </div>:<>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-zinc-400">{visibleRequests.length} demande(s) affichée(s) sur {requests.length} accessibles · {sent.length} devis envoyé(s)</p>
+        <p className="text-xs text-zinc-400">{visibleRequests.length} demande(s) affichée(s) sur {requests.length} accessibles · {sent.length} demande(s) déjà devisée(s) sur cette page</p>
         <button onClick={()=>{setLoaded(false);setRefetch(v=>v+1);}} type="button" className="inline-flex items-center gap-2 text-xs font-bold text-zinc-300 hover:text-white"><RefreshCw className="h-4 w-4"/> Actualiser</button>
       </div>
       <div className="flex flex-wrap items-center gap-3"><input aria-label="Rechercher une demande" type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Marque, modèle, pièce, référence OEM, ville…" className="min-w-[220px] flex-1 rounded-xl border border-white/15 bg-[#242527] px-4 py-3 text-sm text-white placeholder:text-zinc-500"/><label className="flex items-center gap-2 text-xs text-zinc-300"><input type="checkbox" checked={onlyUnquoted} onChange={e=>setOnlyUnquoted(e.target.checked)} className="accent-orange-500"/> À traiter uniquement</label></div>
-      {error&&<p role="alert" className="rounded-xl bg-red-500/10 p-4 text-sm text-red-200">{error}</p>}
-      {visibleRequests.length===0?<div className="rounded-3xl border border-dashed border-white/10 p-10 text-center text-sm text-zinc-400"><ClipboardList className="mx-auto mb-3 h-10 w-10 text-orange-400"/> {requests.length===0?'Aucune demande ouverte ne correspond actuellement à tes spécialités.':'Aucune demande avec ces filtres. Désactive « À traiter uniquement » pour revoir les devis envoyés.'}</div>:
+      {error?<p role="alert" className="rounded-xl bg-red-500/10 p-4 text-sm text-red-200">{error}</p>:
+      visibleRequests.length===0?<div className="rounded-3xl border border-dashed border-white/10 p-10 text-center text-sm text-zinc-400"><ClipboardList className="mx-auto mb-3 h-10 w-10 text-orange-400"/> {requests.length===0?'Aucune demande ouverte ne correspond actuellement à tes spécialités.':'Aucune demande avec ces filtres. Désactive « À traiter uniquement » pour revoir les devis envoyés.'}</div>:
       <div className="space-y-4">{visibleRequests.map(request=>{
         const already=quoted.has(request.id);
         return <article key={request.id} className="space-y-4 rounded-3xl border border-white/10 bg-[#1b1c1e] p-5 sm:p-6">
