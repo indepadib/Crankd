@@ -11,6 +11,6 @@ export function findTrim(card:Card,key:string){return card.versions.find(x=>x.ke
 export function cardPath(card:Card,version?:string){return `${catalogPath}/${card.slug}${version?'/'+version:''}`}
 export function paths(){return [catalogPath,...cards.flatMap(x=>[cardPath(x),...x.versions.map(v=>cardPath(x,v.key))])]}
 export function safeSource(raw:string|null){if(!raw)return null;try{const u=new URL(raw);return u.protocol==='https:'&&!u.username&&!u.password&&['renault.ma','www.renault.ma','byd-maroc.com','www.byd-maroc.com'].includes(u.hostname)?u.href:null}catch{return null}}
-export function positivePrice(value:number|null){return typeof value==='number'&&Number.isFinite(value)&&value>0?value:null}
+export function positivePrice(value:unknown){const n=typeof value==='number'?value:typeof value==='string'&&/^\d+(?:\.\d+)?$/.test(value.trim())?Number(value):NaN;return Number.isFinite(n)&&n>0?n:null}
 export function scriptJson(value:unknown){return JSON.stringify(value).replace(/</g,'\\u003c')}
 export function trimPath(card:Card,name:string){const v=card.versions.find(x=>x.name===name);return v?cardPath(card,v.key):null}
