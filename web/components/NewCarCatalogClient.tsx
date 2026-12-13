@@ -104,7 +104,7 @@ export default function NewCarCatalogClient() {
         <a className="inline-flex min-h-11 items-center text-sm font-bold text-orange-300 underline underline-offset-4" href={shareHref}>Lien vers ces filtres</a>
       </div>
 
-      {!loaded ? (error ? <p role="alert" className="mt-4 text-sm text-amber-200">Le catalogue est temporairement indisponible. <button type="button" className="min-h-11 underline" onClick={()=>{setError(false);setRetry(n=>n+1)}}>Réessayer</button></p> : <p role="status" className="mt-4 text-sm text-zinc-400">Chargement du catalogue…</p>) : <>
+      {!loaded ? (error ? <p role="alert" className="mt-4 text-sm text-amber-200">Impossible de vérifier le catalogue Maroc pour le moment. <button type="button" className="min-h-11 underline" onClick={()=>{setError(false);setRetry(n=>n+1)}}>Réessayer</button></p> : <p role="status" className="mt-4 text-sm text-zinc-400">Chargement du catalogue…</p>) : <>
         <p aria-live="polite" className="my-4 text-sm text-zinc-300">{visible.length} modèle{visible.length===1?'':'s'} correspondant{visible.length===1?'':'s'}{visible.length>limit?(' · '+limit+' affichés'):''}</p>
         {visible.length===0?<p className="rounded-xl border border-white/10 p-5 text-sm text-zinc-300">Aucun modèle publié pour ces filtres.</p>:
           <ul className="divide-y divide-white/10 rounded-2xl border border-white/10 bg-zinc-900/60">

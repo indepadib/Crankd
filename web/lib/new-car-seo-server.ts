@@ -2,9 +2,11 @@ import 'server-only';
 import {cache} from 'react';
 import {createClient} from '@supabase/supabase-js';
 import type {Version} from './new-car-catalog';
-import {cards,safeSource} from './new-car-seo';
+import {primaryCards as cards,safeSource} from './new-car-seo';
+import {verifiedCarBatch} from './new-car-verified-batch';
+import {referenceVersion} from './new-car-batch-overlay';
 
-export const getFeaturedVersions=cache(async ():Promise<Record<string,Version[]>>=>{
+const readFeaturedDatabase=cache(async ():Promise<Record<string,Version[]>>=>{
  const key=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim();
  const url=process.env.NEXT_PUBLIC_SUPABASE_URL?.trim().replace(/\/+$/,'').replace(/\/rest\/v1$/,'');
  if(!key||!url||key.startsWith('sb_secret_'))throw new Error('Configuration catalogue publique manquante');
@@ -33,6 +35,12 @@ export const getFeaturedVersions=cache(async ():Promise<Record<string,Version[]>
    const chosen=trusted.filter(x=>x.model_id===models.get(card.slug)&&card.versions.some(y=>y.name===x.name));
    return [card.slug,chosen.filter(x=>chosen.filter(z=>z.name===x.name).length===1)];
  }));
+});
+
+export const getFeaturedVersions=cache(async ():Promise<Record<string,Version[]>>=>{
+ const batch=Object.fromEntries(verifiedCarBatch.map(car=>[car.slug,[referenceVersion(car)]]));
+ try {return {...await readFeaturedDatabase(),...batch};}
+ catch {return batch;}
 });
 
 export async function getSeoVersions(slug:string) {
