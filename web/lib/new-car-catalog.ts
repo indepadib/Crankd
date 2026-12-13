@@ -1,4 +1,4 @@
-import { alignVerifiedVersions } from './new-car-batch-overlay.ts';
+import { alignVerifiedSegments,alignVerifiedVersions } from './new-car-batch-overlay.ts';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 export type Brand={id:string;name:string};
@@ -59,7 +59,7 @@ export async function loadMoroccoNewCars(client:Client){
   const resolvedVersions=alignVerifiedVersions(brands,models,versions);
   resolvedVersions.sort((a,b)=>catalogCollator.compare(a.name,b.name)||
     ((b.model_year??0)-(a.model_year??0))||compareId(a.id,b.id));
-  return {brands,models,versions:resolvedVersions};
+  return {brands,models:alignVerifiedSegments(brands,models),versions:resolvedVersions};
 }
 
 export function indexVersions(versions:Version[]){

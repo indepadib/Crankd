@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { alignVerifiedVersions } from '../lib/new-car-batch-overlay.ts';
+import { alignVerifiedSegments,alignVerifiedVersions } from '../lib/new-car-batch-overlay.ts';
 
 test('adds a sourced price only to the exact make and model and replaces an older reference',()=>{
  const brands=[{id:'d',name:'Dacia'},{id:'r',name:'Renault'}];
@@ -12,4 +12,9 @@ test('adds a sourced price only to the exact make and model and replaces an olde
  const newer={...older,id:'newer',price_mad:140000,verified_at:'2026-12-14'};
  assert.equal(alignVerifiedVersions(brands,models,[newer]).filter(x=>x.model_id==='s').length,1);
  assert.ok(alignVerifiedVersions(brands,models,[newer]).some(x=>x.id==='newer'));
+});
+
+test('documents an absent segment without recategorizing other makes',()=>{
+ const models=[{id:'a',name:'Kardian',brand_id:'r',segment:null},{id:'b',name:'Kardian',brand_id:'d',segment:null}];
+ assert.deepEqual(alignVerifiedSegments([{id:'r',name:'Renault'},{id:'d',name:'Dacia'}],models).map(m=>m.segment),['SUV',null]);
 });

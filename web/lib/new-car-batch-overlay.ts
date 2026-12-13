@@ -6,6 +6,15 @@ export function referenceVersion(car:(typeof verifiedCarBatch)[number], modelId:
   price_mad:car.priceMad,price_type:'configurator',availability:'unknown',source_url:car.priceSource,verified_at:car.verifiedAt};
 }
 
+export function alignVerifiedSegments(brands:Brand[],models:Model[]):Model[] {
+ const names = new Map(brands.map(brand=>[brand.id,brand.name]));
+ return models.map(model=>{
+  if(model.segment)return model;
+  const car=verifiedCarBatch.find(car=>model.name===car.dbName&&names.get(model.brand_id)===car.brand);
+  return car?{...model,segment:car.category}:model;
+ });
+}
+
 export function alignVerifiedVersions(brands:Brand[],models:Model[],versions:Version[]):Version[]{
  const references=verifiedCarBatch.flatMap(car=>{
   const brand=brands.find(b=>b.name===car.brand);
