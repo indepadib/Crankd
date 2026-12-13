@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
-import Home from './home-client';
+import Home from './market-home';
 
-const title = 'Pièces auto d’occasion au Maroc et demandes de devis | VROOQ';
-const description = 'Trouve des pièces auto d’occasion par modèle ou référence au Maroc. Si la pièce manque, découvre comment demander un devis sur VROOQ.';
+const title = 'Pièces auto et voitures neuves ou d’occasion au Maroc | VROOQ';
+const description = 'Cherche des pièces par modèle ou référence, découvre les annonces d’occasion et compare les voitures neuves au Maroc. Catalogues accessibles sans compte.';
 const canonical = 'https://vrooq.com/';
 
 export const metadata: Metadata = {
