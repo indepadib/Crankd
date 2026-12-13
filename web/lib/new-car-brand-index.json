@@ -1,0 +1,452 @@
+{
+  "Alfa Romeo": {
+    "Giulia": "Berline",
+    "Junior": "SUV",
+    "Stelvio": "SUV",
+    "Tonale": "SUV"
+  },
+  "Audi": {
+    "A1": "Citadine",
+    "A3": "Compacte",
+    "A5": "Berline",
+    "A6": "Berline",
+    "A6 e-tron": "Berline",
+    "e-tron GT": "Berline",
+    "Q2": "SUV",
+    "Q3": "SUV",
+    "Q5": "SUV",
+    "Q6 e-tron": "SUV",
+    "Q7": "SUV",
+    "Q8": "SUV",
+    "Q8 e-tron": "SUV"
+  },
+  "BAIC": {
+    "BJ30e": "SUV",
+    "U5 Plus": "Berline",
+    "X35": "SUV",
+    "X55": "SUV",
+    "X7": "SUV"
+  },
+  "BMW": {
+    "i5": "Berline",
+    "iX": "SUV",
+    "iX3": "SUV",
+    "M4": null,
+    "M5": "Berline",
+    "Série 1": "Compacte",
+    "Série 4": null,
+    "Série 5": "Berline",
+    "Série 7": "Berline",
+    "X1": "SUV",
+    "X2": "SUV",
+    "X3": "SUV",
+    "X4": "SUV",
+    "X5": "SUV",
+    "X5 M": "SUV",
+    "X6": "SUV",
+    "X7": "SUV",
+    "XM": "SUV"
+  },
+  "BYD": {
+    "Atto 2 DM-i": "SUV",
+    "Atto 3": "SUV",
+    "Atto 3 EVO": "SUV",
+    "Han": "Berline",
+    "Seagull": "Citadine",
+    "Seal": "Berline",
+    "Seal 5 DM-i": "Berline",
+    "Seal U PHEV": "SUV",
+    "Sealion 5 DM-i": "SUV",
+    "Sealion 7": "SUV",
+    "Ti7": "SUV"
+  },
+  "Changan": {
+    "Alsvin": "Berline",
+    "CS15": "SUV",
+    "CS35 Plus": "SUV",
+    "CS55 PHEV": "SUV",
+    "CS55 Pro": "SUV",
+    "UNI-K": "SUV"
+  },
+  "Chery": {
+    "Arrizo 6": "Berline",
+    "Himla": "Utilitaire",
+    "Tiggo 3X": "SUV",
+    "Tiggo 4 Cross HEV": "SUV",
+    "Tiggo 7 Pro PHEV": "SUV",
+    "Tiggo 8 PHEV": "SUV",
+    "Tiggo 9 PHEV": "SUV"
+  },
+  "Citroën": {
+    "Berlingo": "Monospace",
+    "C3": "Citadine",
+    "C3 Aircross": "SUV",
+    "C4": "Compacte",
+    "C4 X": "Berline",
+    "C5 Aircross": "SUV"
+  },
+  "Cupra": {
+    "Formentor": "SUV",
+    "Leon": "Compacte",
+    "Terramar": "SUV"
+  },
+  "Dacia": {
+    "Bigster": "SUV",
+    "Duster": "SUV",
+    "Jogger": "Monospace",
+    "Logan": "Berline",
+    "Sandero": "Citadine",
+    "Sandero Stepway": "Citadine",
+    "Spring": "Citadine"
+  },
+  "DEEPAL": {
+    "G318": "SUV",
+    "S05": "SUV",
+    "S07": "SUV"
+  },
+  "Denza": {
+    "B5": "SUV",
+    "B8": "SUV",
+    "D9": "Monospace",
+    "Z9GT": null
+  },
+  "DFSK": {
+    "E5": "SUV",
+    "EC31": "Utilitaire",
+    "EC35": "Utilitaire",
+    "K01H": "Utilitaire",
+    "K01S": "Utilitaire"
+  },
+  "Dongfeng": {
+    "Box EV": "Citadine",
+    "Huge Hybrid": "SUV",
+    "Mage Hybrid": "SUV",
+    "Shine": "Berline",
+    "Shine Max Hybrid": "Berline"
+  },
+  "EXEED": {
+    "ES REEV": "Berline",
+    "ET REEV": "SUV",
+    "RX": "SUV",
+    "VX": "SUV"
+  },
+  "Fiat": {
+    "500X": "Crossover",
+    "600e": "Crossover",
+    "Doblò": "Utilitaire",
+    "Grizzly": "SUV",
+    "Tipo Sedan": "Berline",
+    "Topolino": "Citadine"
+  },
+  "Ford": {
+    "Ranger Next-Gen": "Utilitaire",
+    "Territory": "SUV",
+    "Tourneo Custom": "Monospace"
+  },
+  "Foton": {
+    "TM": "Utilitaire",
+    "Tunland": "Utilitaire",
+    "Wonder": "Utilitaire"
+  },
+  "GAC": {
+    "Emkoo HEV": "SUV",
+    "Emzoom": "SUV",
+    "S7 PHEV": "SUV"
+  },
+  "Geely": {
+    "Cityray": "SUV",
+    "Coolray": "SUV",
+    "Emgrand": "Berline",
+    "EX2": "Citadine",
+    "EX5 EM-i Plug-in Hybrid": "SUV",
+    "GX3 Pro": "Crossover",
+    "Monjaro EM-i": "SUV"
+  },
+  "Great Wall": {
+    "Haval H6": "SUV",
+    "Haval H7 HEV": "SUV",
+    "Jolion": "SUV",
+    "Jolion Pro": "SUV",
+    "Ora 03": "Citadine",
+    "Poer": "Utilitaire",
+    "Tank 300": "SUV",
+    "Tank 500": "SUV",
+    "Wey 05": "SUV"
+  },
+  "Honda": {
+    "HR-V": null
+  },
+  "Hyundai": {
+    "Accent": "Berline",
+    "Creta": "SUV",
+    "Elantra": "Berline",
+    "Grand i10": "Berline",
+    "H100": "Utilitaire",
+    "i10": "Citadine",
+    "i20": "Citadine",
+    "Ioniq 5": "SUV",
+    "Ioniq 6": "Berline",
+    "Kona Hybrid": "SUV",
+    "Santa Fe": "SUV",
+    "Sonata Hybrid": "Berline",
+    "Staria": "Monospace",
+    "Tucson": "SUV"
+  },
+  "Isuzu": {
+    "D-Max": "Utilitaire",
+    "Série F": "Utilitaire",
+    "Série N": "Utilitaire"
+  },
+  "JAC": {
+    "E30X": "Citadine"
+  },
+  "Jaecoo": {
+    "5": "SUV",
+    "7": "SUV"
+  },
+  "Jaguar": {
+    "F-Pace": "SUV"
+  },
+  "Jeep": {
+    "Avenger": "SUV",
+    "Compass": "SUV",
+    "Grand Cherokee": "SUV",
+    "Grand Wagoneer": "SUV",
+    "Renegade": "SUV",
+    "Wrangler": "SUV"
+  },
+  "Jetour": {
+    "Dashing": "SUV",
+    "G700": "SUV",
+    "T1 i-DM": "SUV",
+    "T2": "SUV",
+    "T2 i-DM": "SUV"
+  },
+  "KGM": {
+    "Grand Musso": "Utilitaire",
+    "Rexton": "SUV",
+    "Tivoli": "SUV",
+    "Torres": "SUV"
+  },
+  "Kia": {
+    "Picanto": null,
+    "Sonet": null,
+    "Sportage Hybrid": "SUV"
+  },
+  "Land Rover": {
+    "Defender": "SUV",
+    "Discovery": "SUV",
+    "Discovery Sport": "SUV",
+    "Range Rover": "SUV",
+    "Range Rover Evoque": "SUV",
+    "Range Rover Sport": "SUV",
+    "Range Rover Velar": "SUV"
+  },
+  "Leapmotor": {
+    "B10": "SUV",
+    "C10": "SUV",
+    "T03": "Citadine"
+  },
+  "Lexus": {
+    "ES": "Berline",
+    "NX": "SUV",
+    "RX": "SUV",
+    "RZ": "SUV",
+    "UX": "SUV"
+  },
+  "Lynk & Co": {
+    "01": "SUV"
+  },
+  "Mahindra": {
+    "KUV100": "SUV",
+    "Pik-Up double cabine": "Utilitaire",
+    "Pik-Up simple cabine": "Utilitaire",
+    "XUV300": "SUV",
+    "XUV3XO": "SUV"
+  },
+  "Maserati": {
+    "GranTurismo": null,
+    "Grecale": "SUV",
+    "GT2 Stradale": null,
+    "MCPura": null
+  },
+  "Mazda": {
+    "CX-3": "SUV",
+    "CX-30": "SUV",
+    "CX-5": "SUV",
+    "Mazda3": "Compacte",
+    "Mazda6": "Berline"
+  },
+  "Mercedes-Benz": {
+    "CLA": "Berline",
+    "CLA Coupé": "Berline",
+    "Classe A": "Compacte",
+    "Classe C": "Berline",
+    "Classe E": "Berline",
+    "Classe G": "SUV",
+    "Classe S": "Berline",
+    "Classe V": "Monospace",
+    "CLE Cabriolet": null,
+    "CLE Coupé": null,
+    "EQS": "Berline",
+    "GLA": "SUV",
+    "GLB": "SUV",
+    "GLC": "SUV",
+    "GLC Coupé": "SUV",
+    "GLE": "SUV",
+    "GLE Coupé": "SUV",
+    "SL Roadster": null
+  },
+  "MG": {
+    "Cyberster": null,
+    "HS": "SUV",
+    "HS Hybrid+": "SUV",
+    "MG 3": "Citadine",
+    "MG 3 Hybrid+": "Citadine",
+    "MG 5": "Berline",
+    "ZS Hybrid+": "SUV"
+  },
+  "Mini": {
+    "Aceman": "Crossover",
+    "Cooper": "Citadine",
+    "Cooper 5 portes": "Citadine",
+    "Cooper Cabrio": null,
+    "Cooper Electric": "Citadine",
+    "Countryman": "SUV",
+    "Countryman Electric": "SUV"
+  },
+  "Mitsubishi": {
+    "L200 Double Cabine": "Utilitaire",
+    "L200 Simple Cabine": "Utilitaire",
+    "Outlander Sport": "SUV"
+  },
+  "NEO Motors": {
+    "DIAL-E": "Citadine",
+    "ONE": "SUV"
+  },
+  "Nissan": {
+    "Juke": "SUV",
+    "Magnite": "SUV",
+    "Qashqai e-POWER": "SUV"
+  },
+  "Omoda": {
+    "3": "SUV",
+    "5": "SUV",
+    "E5": "SUV"
+  },
+  "Opel": {
+    "Astra": "Compacte",
+    "Corsa": "Citadine",
+    "Frontera": "SUV",
+    "Grandland": "SUV",
+    "Mokka": "SUV",
+    "Movano": "Utilitaire"
+  },
+  "Peugeot": {
+    "2008": "SUV",
+    "208": "Citadine",
+    "3008": "SUV",
+    "308": "Compacte",
+    "408": "Berline",
+    "5008": "SUV",
+    "Boxer": "Utilitaire",
+    "Landtrek": "Utilitaire",
+    "Partner": "Utilitaire",
+    "Rifter": "Monospace"
+  },
+  "Porsche": {
+    "911": null,
+    "Cayenne": "SUV",
+    "Macan": "SUV",
+    "Panamera": "Berline",
+    "Taycan": "Berline"
+  },
+  "Renault": {
+    "Arkana": null,
+    "Austral": null,
+    "Boreal": null,
+    "Captur": null,
+    "Clio": null,
+    "Express": null,
+    "Kangoo": null,
+    "Kardian": null,
+    "Master": null,
+    "Megane Sedan": null,
+    "Nouvelle Clio": "Citadine",
+    "Rafale": null,
+    "Renault 5 E-Tech": null
+  },
+  "Riddara": {
+    "RD6": "Utilitaire"
+  },
+  "Seat": {
+    "Arona": "Crossover",
+    "Ateca": "SUV",
+    "Ibiza": "Citadine",
+    "Leon": "Compacte"
+  },
+  "Seres": {
+    "3": "SUV",
+    "5": "SUV"
+  },
+  "Skoda": {
+    "Fabia": "Citadine",
+    "Kamiq": "SUV",
+    "Karoq": "SUV",
+    "Kodiaq": "SUV",
+    "Octavia": "Berline",
+    "Scala": "Compacte",
+    "Superb": "Berline"
+  },
+  "SOUEAST": {
+    "S05": "SUV",
+    "S06": "SUV",
+    "S07": "SUV",
+    "S08": "SUV",
+    "S09": "SUV"
+  },
+  "Suzuki": {
+    "Jimny": "SUV",
+    "Swift": "Citadine"
+  },
+  "Toyota": {
+    "bZ4X": "SUV",
+    "C-HR": "SUV",
+    "Corolla Cross": "SUV",
+    "Corolla Sedan": "Berline",
+    "Corolla Sport": "Compacte",
+    "Hilux Double Cab": "Utilitaire",
+    "Hilux Single Cab": "Utilitaire",
+    "Land Cruiser Prado": "SUV",
+    "RAV4": "SUV",
+    "Yaris": "Citadine",
+    "Yaris Cross": "SUV"
+  },
+  "Volkswagen": {
+    "Caddy": null,
+    "Golf": null,
+    "T-Cross": null,
+    "Taigo": null,
+    "Touareg": null
+  },
+  "Volvo": {
+    "EC40": "Crossover",
+    "ES90": "Berline",
+    "EX30": "SUV",
+    "EX40": "SUV",
+    "XC40": "SUV",
+    "XC60": "SUV",
+    "XC90": "SUV"
+  },
+  "XPENG": {
+    "G6": "SUV",
+    "G9": "SUV",
+    "P7+": "Berline",
+    "X9": "Monospace"
+  },
+  "ZEEKR": {
+    "001": null,
+    "7X": "SUV",
+    "X": "SUV"
+  }
+}

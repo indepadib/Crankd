@@ -68,6 +68,33 @@ test('same price / same version count uses stable fallback, unknown prices last,
 test('real catalogue page calls the same tested entry point and surfaces errors',()=>{
  const page=readFileSync(new URL('../components/NewCarCatalogClient.tsx',import.meta.url),'utf8');
  assert.match(page,/loadMoroccoNewCars\(supabase\)/);
- assert.match(page,/Impossible de vérifier le catalogue Maroc/);
+ assert.match(page,/Tu peux continuer à parcourir le référentiel/);
  assert.doesNotMatch(page,/supabase\.from\('new_car_models'\)/);
+});
+
+test('power, gearbox, fuel and budget must match the same documented version; model starting prices cannot leak',()=>{
+ const b=new Map([['m','Marque']]);
+ const models=[{...model('x','Faux positif','m'),starting_price_mad:140000},model('y','Vrai positif','m')];
+ const v=(id,model_id,name,price_mad,fuel,gearbox,power_hp)=>({...version(id,model_id,name,price_mad),fuel,gearbox,power_hp,model_year:2026});
+ const idx=indexVersions([
+  v('x1','x','A',140000,'Essence','BVM',100),
+  v('x2','x','B',290000,'PHEV','BVA',200),
+  v('y1','y','A',240000,'Hybride rechargeable','DCT',180),
+ ]);
+ const base={brand:'all',query:'',segment:'Tous',sort:'price',onlyPriced:false};
+ assert.deepEqual(selectCatalogModels(models,b,idx,{...base,editions:{fuel:'Hybride rechargeable',gearbox:'Automatique',power:'150',budget:'250000',year:'2026'}}).map(x=>x.id),['y']);
+ assert.deepEqual(selectCatalogModels(models,b,idx,{...base,editions:{budget:'150000'}}).map(x=>x.id),['x']);
+ assert.deepEqual(selectCatalogModels(models,b,idx,{...base,editions:{fuel:'Hybride rechargeable',year:'2025'}}),[]);
+});
+
+test('a documented standard item is required on the same edition, not passed through on unknown options',()=>{
+ const one=model('a','Alpha','b');
+ const info=new Map([['b','Étoile']]);
+ const cheap={...version('cheap','a','Pack',199000),power_hp:130};
+ const standard={...version('standard','a','Série',269000),power_hp:130};
+ const index=indexVersions([cheap,standard]);
+ const common={query:'',brand:'all',segment:'Tous',sort:'brand',onlyPriced:false,equipmentMatches:(v,k)=>v.id==='standard'&&k==='camera'};
+ assert.equal(selectCatalogModels([one],info,index,{...common,editions:{equipment:'camera',budget:'200000'}}).length,0);
+ assert.equal(selectCatalogModels([one],info,index,{...common,editions:{equipment:'camera',budget:'300000'}}).length,1);
+ assert.equal(selectCatalogModels([one],info,index,{...common,equipmentMatches:undefined,editions:{equipment:'camera'}}).length,0);
 });

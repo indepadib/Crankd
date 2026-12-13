@@ -5,7 +5,7 @@ import { catalogueKey, directorySource, editionPrice, editionPriceLabel, eligibl
 test('defaults to a focused showroom and round-trips a shareable filtered directory',()=>{
   assert.equal(readNewCarDirectory('', '').enabled,false);
   const target=new URL(newCarDirectoryHref({brand:'Renault',segment:'Citadine',query:'Clio E-Tech',onlyPriced:true,sort:'price'}),'https://vrooq.com');
-  assert.deepEqual(readNewCarDirectory(target.search,target.hash),{enabled:true,brand:'Renault',segment:'Citadine',query:'Clio E-Tech',onlyPriced:true,sort:'price'});
+  assert.deepEqual(readNewCarDirectory(target.search,target.hash),{enabled:true,editions:{},exactModel:'',brand:'Renault',segment:'Citadine',query:'Clio E-Tech',onlyPriced:true,sort:'price'});
   assert.equal(catalogueKey('  ÉLECTRIQUE '),'electrique');
   assert.equal(readNewCarDirectory('?tri=fictif').sort,'brand');
 });
@@ -27,4 +27,10 @@ test('compares at most three editions and distinguishes the tariff perimeter',()
   assert.deepEqual(nextEditionSelection(['a','b','c'],'d'),['a','b','c']);
   assert.deepEqual(nextEditionSelection(['a','b','c'],'b'),['a','c']);
   assert.notEqual(editionPriceLabel('showroom'),editionPriceLabel('turnkey'));
+});
+
+test('edition share links round-trip bounds and reject forged slider values',()=>{
+ const target=new URL(newCarDirectoryHref({editions:{fuel:'Hybride rechargeable',gearbox:'Automatique',budget:'250000',year:'2026',power:'150'}}),'https://vrooq.com');
+ assert.deepEqual(readNewCarDirectory(target.search).editions,{fuel:'Hybride rechargeable',gearbox:'Automatique',budget:'250000',year:'2026',power:'150'});
+ assert.deepEqual(readNewCarDirectory('?budget=-2&millesime=bad&puissance=Infinity').editions,{});
 });

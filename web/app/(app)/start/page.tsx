@@ -5,10 +5,19 @@ import Link from 'next/link';
 import { ArrowRight, CarFront, Check, Compass, Package, ShoppingBag, Store, UserRound, Users } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthProvider';
+import { useMembership } from '@/hooks/useMembership';
+import { SubscriberCockpit } from '@/components/SubscriberCockpit';
 
 type Snapshot = { vehicleCount:number|null; sellerActive:boolean|null; shopName:string; listingCount:number|null; loading:boolean; error:boolean };
 
 export default function MySpacePage() {
+  const {user} = useAuth();
+  const audience = useMembership();
+  if (audience === 'subscriber' && user) return <div className="mx-auto max-w-5xl pb-8"><SubscriberCockpit key={user.id} accountId={user.id} /></div>;
+  return <MemberSpace />;
+}
+
+function MemberSpace() {
   const {user,session,loading:authLoading,authError} = useAuth();
   const [snapshot,setSnapshot] = useState<Snapshot>({vehicleCount:null,sellerActive:null,shopName:'',listingCount:null,loading:true,error:false});
   const [tab,setTab] = useState<'driver'|'merchant'>('driver');

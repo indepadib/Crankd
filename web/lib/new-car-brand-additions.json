@@ -1,0 +1,34 @@
+{
+  "Volkswagen": {
+    "Crafter": {
+      "segment": "Utilitaire",
+      "source": "https://www.volkswagen.ma/fr/nos-modeles/crafter.html",
+      "listed": "2026-12-13"
+    },
+    "New Caravelle": {
+      "segment": "Monospace",
+      "source": "https://www.volkswagen.ma/fr/nos-modeles/categories/vehicules-utilitaires-volkswagen.html",
+      "listed": "2026-12-13"
+    },
+    "New T-Roc": {
+      "segment": "SUV",
+      "source": "https://www.volkswagen.ma/fr/nos-modeles/new-t-roc.html",
+      "listed": "2026-12-13"
+    },
+    "T-Roc": {
+      "segment": "SUV",
+      "source": "https://www.volkswagen.ma/fr/nos-modeles/t-roc.html",
+      "listed": "2026-12-13"
+    },
+    "Tayron": {
+      "segment": "SUV",
+      "source": "https://www.volkswagen.ma/fr/nos-modeles/Tayron.html",
+      "listed": "2026-12-13"
+    },
+    "Tiguan": {
+      "segment": "SUV",
+      "source": "https://www.volkswagen.ma/fr/nos-modeles/Nouveau-Tiguan.html",
+      "listed": "2026-12-13"
+    }
+  }
+}

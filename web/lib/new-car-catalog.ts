@@ -1,3 +1,5 @@
+import {additionalTrims,getLocalReference} from './new-car-local-reference.ts';
+import {editionFilterActive,matchingEdition,type EditionFilters} from './new-car-directory.ts';
 import { alignVerifiedSegments,alignVerifiedVersions } from './new-car-batch-overlay.ts';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
@@ -56,7 +58,16 @@ export async function loadMoroccoNewCars(client:Client){
   }
   await Promise.all([loadBrands(),loadVersions()]);
   brands.sort((a,b)=>catalogCollator.compare(a.name,b.name)||compareId(a.id,b.id));
-  const resolvedVersions=alignVerifiedVersions(brands,models,versions);
+  let resolvedVersions=alignVerifiedVersions(brands,models,versions);
+  const brandNames=new Map(brands.map(b=>[b.id,b.name]));
+  for(const model of models){
+    const brand=brandNames.get(model.brand_id)??'';
+    if(!getLocalReference(brand,model.name))continue;
+    resolvedVersions=[
+      ...resolvedVersions.filter(v=>v.model_id!==model.id),
+      ...additionalTrims(brand,model,resolvedVersions.filter(v=>v.model_id===model.id)),
+    ];
+  }
   resolvedVersions.sort((a,b)=>catalogCollator.compare(a.name,b.name)||
     ((b.model_year??0)-(a.model_year??0))||compareId(a.id,b.id));
   return {brands,models:alignVerifiedSegments(brands,models),versions:resolvedVersions};
@@ -73,14 +84,19 @@ export function indexVersions(versions:Version[]){
 }
 
 export function selectCatalogModels(models:Model[], brands:Map<string,string>, index:ReturnType<typeof indexVersions>,
-  {query,brand,segment,sort,onlyPriced}:{query:string;brand:string;segment:string;sort:string;onlyPriced:boolean}){
+  {query,brand,segment,sort,onlyPriced,editions={},equipmentMatches}:{query:string;brand:string;segment:string;sort:string;onlyPriced:boolean;editions?:EditionFilters;equipmentMatches?:(v:Version,key:string)=>boolean}){
   const normalized=(s:string)=>s.normalize('NFD').replace(/\p{Diacritic}/gu,'').toLocaleLowerCase('fr-MA').trim();
   const q=normalized(query);
   const brandName=(id:string)=>brands.get(id)??'';
-  const price=(m:Model)=>m.starting_price_mad??index.minimumPrice.get(m.id)??Infinity;
+  const {budget,...editionSpecs}=editions;
+  const hasEditionSpecs=editionFilterActive(editionSpecs);
+  const showEdition=(v:Version)=>matchingEdition(v,editions)&&(!editions.equipment||Boolean(equipmentMatches?.(v,editions.equipment)))&&(!onlyPriced||v.price_mad!==null);
+  const price=(m:Model)=>hasEditionSpecs?Math.min(Infinity,...(index.byModel.get(m.id)??[]).filter(showEdition).map(v=>v.price_mad??Infinity)):Math.min(m.starting_price_mad??Infinity,index.minimumPrice.get(m.id)??Infinity);
   return models.filter(m=>{
     const associated=index.byModel.get(m.id)??[];
     return (brand==='all'||m.brand_id===brand)&&(segment==='Tous'||m.segment===segment)&&
+      (!hasEditionSpecs||associated.some(showEdition))&&
+      (!budget||price(m)<=Number(budget))&&
       (!onlyPriced||Number.isFinite(price(m)))&&
       (!q||normalized([brandName(m.brand_id),m.name,...associated.map(v=>v.name)].join(' ')).includes(q));
   }).sort((a,b)=>{

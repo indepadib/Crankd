@@ -1,0 +1,1867 @@
+{
+  "byd-seal-u-dm-i": {
+    "DM-i Confort": {
+      "source": "https://byd-maroc.com/uploads/pages/fichiers/a755a6e0a7b70436693d92d4471e524c15eab4bf.pdf#page=2",
+      "checkedAt": "2026-12-13",
+      "sections": [
+        {
+          "label": "Moteur et performances",
+          "items": [
+            {
+              "label": "Énergie",
+              "value": "Hybride rechargeable essence",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Boîte",
+              "value": "Automatique",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Transmission",
+              "value": "Traction (FWD)",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Puissance système",
+              "value": "160 kW",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Couple système",
+              "value": "300 N·m",
+              "status": "caracteristique"
+            },
+            {
+              "label": "0–100 km/h",
+              "value": "8,9 s",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Vitesse maximale",
+              "value": "170 km/h",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Consommation carburant mixte",
+              "value": "6,4 L/100 km",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Consommation mixte pondérée",
+              "value": "0,9 L/100 km",
+              "status": "caracteristique"
+            },
+            {
+              "label": "CO₂ mixte",
+              "value": "20,5 g/km",
+              "status": "caracteristique"
+            }
+          ]
+        },
+        {
+          "label": "Autonomie et recharge",
+          "items": [
+            {
+              "label": "Batterie LFP",
+              "value": "18,3 kWh",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Autonomie électrique mixte WLTP",
+              "value": "80 km",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Autonomie électrique urbaine WLTP",
+              "value": "113 km",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Autonomie mixte annoncée",
+              "value": "1080 km",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Prise de charge",
+              "value": "CCS2",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Charge AC maximale",
+              "value": "11 kW",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Charge AC à 11 kW, 15–100 %",
+              "value": "120 min annoncées",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Charge DC maximale",
+              "value": "18 kW",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Charge DC, 30–80 %",
+              "value": "35 min annoncées",
+              "status": "caracteristique"
+            }
+          ]
+        },
+        {
+          "label": "Capacité et poids",
+          "items": [
+            {
+              "label": "Coffre",
+              "value": "425 L ; 1 440 L sièges rabattus",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Réservoir",
+              "value": "60 L",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Poids en ordre de marche",
+              "value": "1940 kg",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Charge maximale sur le toit",
+              "value": "75 kg",
+              "status": "caracteristique"
+            }
+          ]
+        },
+        {
+          "label": "Sécurité et aides à la conduite",
+          "items": [
+            {
+              "label": "Airbags avant, latéraux et rideaux",
+              "status": "serie"
+            },
+            {
+              "label": "Ceintures avec prétensionneurs à l’avant et à l’arrière",
+              "status": "serie"
+            },
+            {
+              "label": "Caméra panoramique HD 360°",
+              "status": "serie"
+            },
+            {
+              "label": "Surveillance des angles morts",
+              "status": "serie"
+            },
+            {
+              "label": "Alertes de collision avant, latérale et arrière",
+              "status": "serie"
+            },
+            {
+              "label": "Aide au maintien de voie",
+              "status": "serie"
+            },
+            {
+              "label": "Freinage automatique d’urgence",
+              "status": "serie"
+            },
+            {
+              "label": "Régulateur adaptatif et intelligent",
+              "status": "serie"
+            },
+            {
+              "label": "Surveillance de la pression des pneus",
+              "status": "serie"
+            },
+            {
+              "label": "Détection de présence d’enfant",
+              "status": "serie"
+            },
+            {
+              "label": "Antipatinage",
+              "status": "serie"
+            },
+            {
+              "label": "Alerte de circulation transversale avant et arrière avec freinage",
+              "status": "serie"
+            },
+            {
+              "label": "Contrôle antirenversement",
+              "status": "serie"
+            },
+            {
+              "label": "Gestion automatique des feux de route",
+              "status": "serie"
+            }
+          ]
+        },
+        {
+          "label": "Confort et extérieur",
+          "items": [
+            {
+              "label": "Vitrage de pare-brise anti-UV et isolant",
+              "status": "serie"
+            },
+            {
+              "label": "Toit panoramique ouvrant",
+              "status": "serie"
+            },
+            {
+              "label": "Hayon électrique",
+              "status": "serie"
+            },
+            {
+              "label": "Jantes alliage bicolores de 19 pouces",
+              "status": "serie"
+            },
+            {
+              "label": "Pneus 235/50 R19",
+              "status": "serie"
+            },
+            {
+              "label": "Barres de toit en aluminium",
+              "status": "serie"
+            },
+            {
+              "label": "Sellerie en similicuir",
+              "status": "serie"
+            },
+            {
+              "label": "Réglage électrique, chauffage et ventilation des sièges avant",
+              "status": "serie"
+            },
+            {
+              "label": "Filtration PM2,5",
+              "status": "serie"
+            },
+            {
+              "label": "Éclairage d’ambiance multicolore",
+              "status": "serie"
+            },
+            {
+              "label": "Accoudoirs avant et arrière avec porte-gobelets",
+              "status": "serie"
+            },
+            {
+              "label": "Tablette de coffre",
+              "status": "serie"
+            }
+          ]
+        },
+        {
+          "label": "Multimédia",
+          "items": [
+            {
+              "label": "Combiné numérique de 12,3 pouces",
+              "status": "serie"
+            },
+            {
+              "label": "Écran central rotatif de 15,6 pouces",
+              "status": "serie"
+            },
+            {
+              "label": "Affichage tête haute",
+              "status": "serie"
+            },
+            {
+              "label": "Audio Infinity à 10 haut-parleurs",
+              "status": "serie"
+            },
+            {
+              "label": "Apple CarPlay et Android Auto",
+              "status": "serie"
+            },
+            {
+              "label": "Application BYD",
+              "status": "serie"
+            },
+            {
+              "label": "Commandes vocales",
+              "status": "serie"
+            },
+            {
+              "label": "USB avant et arrière",
+              "status": "serie"
+            },
+            {
+              "label": "Deux chargeurs de smartphone sans fil de 15 W",
+              "status": "serie"
+            }
+          ]
+        },
+        {
+          "label": "Coloris au catalogue",
+          "items": [
+            {
+              "label": "Teintes extérieures",
+              "value": "Blanc, noir et deux gris",
+              "status": "option"
+            },
+            {
+              "label": "Habitacle",
+              "value": "Brun/noir ou noir",
+              "status": "option"
+            }
+          ]
+        },
+        {
+          "label": "À confirmer",
+          "items": [
+            {
+              "label": "Surcoût, disponibilité et associations par teinte",
+              "value": "Non précisés dans la brochure",
+              "status": "non_documente"
+            }
+          ]
+        }
+      ],
+      "note": "La brochure du distributeur indique « équipé » pour la dotation et liste les coloris sans prix. Autonomie et temps de charge sont des valeurs constructeur."
+    },
+    "DM-i Design": {
+      "source": "https://byd-maroc.com/uploads/pages/fichiers/a755a6e0a7b70436693d92d4471e524c15eab4bf.pdf#page=2",
+      "checkedAt": "2026-12-13",
+      "sections": [
+        {
+          "label": "Moteur et performances",
+          "items": [
+            {
+              "label": "Énergie",
+              "value": "Hybride rechargeable essence",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Boîte",
+              "value": "Automatique",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Transmission",
+              "value": "Intégrale (AWD)",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Puissance système",
+              "value": "238 kW",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Couple système",
+              "value": "550 N·m",
+              "status": "caracteristique"
+            },
+            {
+              "label": "0–100 km/h",
+              "value": "5,9 s",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Vitesse maximale",
+              "value": "180 km/h",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Consommation carburant mixte",
+              "value": "7,4 L/100 km",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Consommation mixte pondérée",
+              "value": "1,2 L/100 km",
+              "status": "caracteristique"
+            },
+            {
+              "label": "CO₂ mixte",
+              "value": "26 g/km",
+              "status": "caracteristique"
+            }
+          ]
+        },
+        {
+          "label": "Autonomie et recharge",
+          "items": [
+            {
+              "label": "Batterie LFP",
+              "value": "18,3 kWh",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Autonomie électrique mixte WLTP",
+              "value": "70 km",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Autonomie électrique urbaine WLTP",
+              "value": "98 km",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Autonomie mixte annoncée",
+              "value": "870 km",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Prise de charge",
+              "value": "CCS2",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Charge AC maximale",
+              "value": "11 kW",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Charge AC à 11 kW, 15–100 %",
+              "value": "120 min annoncées",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Charge DC maximale",
+              "value": "18 kW",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Charge DC, 30–80 %",
+              "value": "35 min annoncées",
+              "status": "caracteristique"
+            }
+          ]
+        },
+        {
+          "label": "Capacité et poids",
+          "items": [
+            {
+              "label": "Coffre",
+              "value": "425 L ; 1 440 L sièges rabattus",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Réservoir",
+              "value": "60 L",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Poids en ordre de marche",
+              "value": "2100 kg",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Charge maximale sur le toit",
+              "value": "75 kg",
+              "status": "caracteristique"
+            }
+          ]
+        },
+        {
+          "label": "Sécurité et aides à la conduite",
+          "items": [
+            {
+              "label": "Airbags avant, latéraux et rideaux",
+              "status": "serie"
+            },
+            {
+              "label": "Ceintures avec prétensionneurs à l’avant et à l’arrière",
+              "status": "serie"
+            },
+            {
+              "label": "Caméra panoramique HD 360°",
+              "status": "serie"
+            },
+            {
+              "label": "Surveillance des angles morts",
+              "status": "serie"
+            },
+            {
+              "label": "Alertes de collision avant, latérale et arrière",
+              "status": "serie"
+            },
+            {
+              "label": "Aide au maintien de voie",
+              "status": "serie"
+            },
+            {
+              "label": "Freinage automatique d’urgence",
+              "status": "serie"
+            },
+            {
+              "label": "Régulateur adaptatif et intelligent",
+              "status": "serie"
+            },
+            {
+              "label": "Surveillance de la pression des pneus",
+              "status": "serie"
+            },
+            {
+              "label": "Détection de présence d’enfant",
+              "status": "serie"
+            },
+            {
+              "label": "Antipatinage",
+              "status": "serie"
+            },
+            {
+              "label": "Alerte de circulation transversale avant et arrière avec freinage",
+              "status": "serie"
+            },
+            {
+              "label": "Contrôle antirenversement",
+              "status": "serie"
+            },
+            {
+              "label": "Gestion automatique des feux de route",
+              "status": "serie"
+            }
+          ]
+        },
+        {
+          "label": "Confort et extérieur",
+          "items": [
+            {
+              "label": "Vitrage de pare-brise anti-UV et isolant",
+              "status": "serie"
+            },
+            {
+              "label": "Toit panoramique ouvrant",
+              "status": "serie"
+            },
+            {
+              "label": "Hayon électrique",
+              "status": "serie"
+            },
+            {
+              "label": "Jantes alliage bicolores de 19 pouces",
+              "status": "serie"
+            },
+            {
+              "label": "Pneus 235/50 R19",
+              "status": "serie"
+            },
+            {
+              "label": "Barres de toit en aluminium",
+              "status": "serie"
+            },
+            {
+              "label": "Sellerie en similicuir",
+              "status": "serie"
+            },
+            {
+              "label": "Réglage électrique, chauffage et ventilation des sièges avant",
+              "status": "serie"
+            },
+            {
+              "label": "Filtration PM2,5",
+              "status": "serie"
+            },
+            {
+              "label": "Éclairage d’ambiance multicolore",
+              "status": "serie"
+            },
+            {
+              "label": "Accoudoirs avant et arrière avec porte-gobelets",
+              "status": "serie"
+            },
+            {
+              "label": "Tablette de coffre",
+              "status": "serie"
+            }
+          ]
+        },
+        {
+          "label": "Multimédia",
+          "items": [
+            {
+              "label": "Combiné numérique de 12,3 pouces",
+              "status": "serie"
+            },
+            {
+              "label": "Écran central rotatif de 15,6 pouces",
+              "status": "serie"
+            },
+            {
+              "label": "Affichage tête haute",
+              "status": "serie"
+            },
+            {
+              "label": "Audio Infinity à 10 haut-parleurs",
+              "status": "serie"
+            },
+            {
+              "label": "Apple CarPlay et Android Auto",
+              "status": "serie"
+            },
+            {
+              "label": "Application BYD",
+              "status": "serie"
+            },
+            {
+              "label": "Commandes vocales",
+              "status": "serie"
+            },
+            {
+              "label": "USB avant et arrière",
+              "status": "serie"
+            },
+            {
+              "label": "Deux chargeurs de smartphone sans fil de 15 W",
+              "status": "serie"
+            }
+          ]
+        },
+        {
+          "label": "Coloris au catalogue",
+          "items": [
+            {
+              "label": "Teintes extérieures",
+              "value": "Blanc, noir et deux gris",
+              "status": "option"
+            },
+            {
+              "label": "Habitacle",
+              "value": "Brun/noir ou noir",
+              "status": "option"
+            }
+          ]
+        },
+        {
+          "label": "À confirmer",
+          "items": [
+            {
+              "label": "Surcoût, disponibilité et associations par teinte",
+              "value": "Non précisés dans la brochure",
+              "status": "non_documente"
+            }
+          ]
+        }
+      ],
+      "note": "La brochure du distributeur indique « équipé » pour la dotation et liste les coloris sans prix. Autonomie et temps de charge sont des valeurs constructeur."
+    }
+  },
+  "renault-clio": {
+    "Authentic+ TCe 100 CVT MY25": {
+      "source": "https://www.renault.ma/vehicules-hybrides/clio/configurateur.html",
+      "checkedAt": "2026-12-13",
+      "sections": [
+        {
+          "label": "Moteur et gabarit",
+          "items": [
+            {
+              "label": "Moteur",
+              "value": "Essence, 3 cylindres, 999 cm³",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Puissance",
+              "value": "74 kW / 100 ch",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Boîte",
+              "value": "Automatique CVT",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Consommation mixte WLTP",
+              "value": "5,7 L/100 km",
+              "status": "caracteristique"
+            },
+            {
+              "label": "CO₂ mixte WLTP",
+              "value": "127 g/km",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Longueur × largeur hors rétroviseurs × hauteur",
+              "value": "4 053 × 1 798 × 1 439 mm",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Empattement",
+              "value": "2 580 mm",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Places et portes",
+              "value": "5 places, 5 portes",
+              "status": "caracteristique"
+            }
+          ]
+        },
+        {
+          "label": "Sécurité et aides",
+          "items": [
+            {
+              "label": "Airbags frontaux et latéraux",
+              "status": "serie"
+            },
+            {
+              "label": "Désactivation de l’airbag passager",
+              "status": "serie"
+            },
+            {
+              "label": "ISOFIX aux places latérales arrière",
+              "status": "serie"
+            },
+            {
+              "label": "ABS et aide au freinage d’urgence",
+              "status": "serie"
+            },
+            {
+              "label": "Aide au démarrage en côte",
+              "status": "serie"
+            },
+            {
+              "label": "Alerte de ceinture avant",
+              "status": "serie"
+            },
+            {
+              "label": "Aide au stationnement arrière",
+              "status": "serie"
+            },
+            {
+              "label": "Surveillance indirecte de pression des pneus",
+              "status": "serie"
+            },
+            {
+              "label": "Régulateur et limiteur de vitesse",
+              "status": "serie"
+            }
+          ]
+        },
+        {
+          "label": "Confort et multimédia",
+          "items": [
+            {
+              "label": "Climatisation manuelle",
+              "status": "serie"
+            },
+            {
+              "label": "Vitres électriques avant et arrière",
+              "status": "serie"
+            },
+            {
+              "label": "Rétroviseurs extérieurs à réglage électrique et chauffants",
+              "status": "serie"
+            },
+            {
+              "label": "Banquette rabattable 60/40",
+              "status": "serie"
+            },
+            {
+              "label": "Tableau de bord numérique de 7 pouces",
+              "status": "serie"
+            },
+            {
+              "label": "Sellerie textile grise",
+              "status": "serie"
+            },
+            {
+              "label": "Roues Flexwheel de 16 pouces",
+              "status": "serie"
+            },
+            {
+              "label": "Blanc Glacier",
+              "status": "serie"
+            }
+          ]
+        },
+        {
+          "label": "Options du configurateur",
+          "items": [
+            {
+              "label": "Réplication smartphone sans fil",
+              "value": "0 DH, à sélectionner",
+              "status": "option"
+            },
+            {
+              "label": "Bleu Iron, Gris Rafale, Gris Schiste, Noir Étoilé ou Orange Valencia",
+              "value": "+4 500 DH par peinture",
+              "status": "option"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "renault-nouvelle-clio": {
+    "Evolution TCe 115 EDC MY26": {
+      "source": "https://www.renault.ma/vehicules-hybrides/nouvelle-clio/configurateur.html",
+      "checkedAt": "2026-12-13",
+      "sections": [
+        {
+          "label": "Moteur et gabarit",
+          "items": [
+            {
+              "label": "Moteur",
+              "value": "TCe essence, 3 cylindres, 1 200 cm³",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Puissance",
+              "value": "115 ch",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Couple",
+              "value": "190 N·m",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Boîte",
+              "value": "Automatique EDC à 6 rapports",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Consommation mixte WLTP",
+              "value": "5,1 à 5,3 L/100 km",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Vitesse maximale",
+              "value": "180 km/h",
+              "status": "caracteristique"
+            },
+            {
+              "label": "0–100 km/h",
+              "value": "10 s",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Longueur",
+              "value": "4 116 mm",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Réservoir",
+              "value": "39 L",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Places et portes",
+              "value": "5 places, 5 portes",
+              "status": "caracteristique"
+            }
+          ]
+        },
+        {
+          "label": "Sécurité et aides",
+          "items": [
+            {
+              "label": "Airbags avant, latéraux et rideaux",
+              "status": "serie"
+            },
+            {
+              "label": "ABS et surveillance de la pression des pneus",
+              "status": "serie"
+            },
+            {
+              "label": "Alerte de fatigue",
+              "status": "serie"
+            },
+            {
+              "label": "Reconnaissance des panneaux",
+              "status": "serie"
+            },
+            {
+              "label": "Caméra et aide au stationnement arrière",
+              "status": "serie"
+            },
+            {
+              "label": "Freinage automatique d’urgence avec détection de véhicules, piétons et cyclistes",
+              "status": "serie"
+            },
+            {
+              "label": "Régulateur adaptatif",
+              "status": "serie"
+            },
+            {
+              "label": "Aide au démarrage en côte",
+              "status": "serie"
+            },
+            {
+              "label": "Frein de stationnement avec maintien automatique",
+              "status": "serie"
+            }
+          ]
+        },
+        {
+          "label": "Confort et multimédia",
+          "items": [
+            {
+              "label": "Climatisation manuelle",
+              "status": "serie"
+            },
+            {
+              "label": "Réplication smartphone sans fil",
+              "status": "serie"
+            },
+            {
+              "label": "Tableau de bord numérique de 7 pouces",
+              "status": "serie"
+            },
+            {
+              "label": "Vitres électriques",
+              "status": "serie"
+            },
+            {
+              "label": "Rétroviseurs extérieurs électriques et chauffants, rabattement manuel",
+              "status": "serie"
+            },
+            {
+              "label": "Sellerie partiellement recyclée",
+              "status": "serie"
+            },
+            {
+              "label": "Roues en tôle de 16 pouces",
+              "status": "serie"
+            },
+            {
+              "label": "Blanc Glacier",
+              "status": "serie"
+            }
+          ]
+        },
+        {
+          "label": "Options du configurateur",
+          "items": [
+            {
+              "label": "Pack Confort",
+              "value": "+2 000 DH",
+              "status": "option"
+            },
+            {
+              "label": "Jantes alliage de 16 pouces",
+              "value": "+2 500 DH",
+              "status": "option"
+            },
+            {
+              "label": "Six peintures alternatives",
+              "value": "+4 500 DH par peinture",
+              "status": "option"
+            }
+          ]
+        },
+        {
+          "label": "À confirmer",
+          "items": [
+            {
+              "label": "Composition du Pack Confort",
+              "value": "Non détaillée par le configurateur consulté",
+              "status": "non_documente"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "dacia-sandero-stepway": {
+    "Stepway Essential 1.0 TCe 100 ch CVT": {
+      "source": "https://www.dacia.ma/notre-gamme/sandero-stepway-crossover/configurateur.html",
+      "checkedAt": "2026-12-13",
+      "sections": [
+        {
+          "label": "Moteur",
+          "items": [
+            {
+              "label": "Énergie et cylindrée",
+              "value": "Essence, 999 cm³, 3 cylindres",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Puissance et couple",
+              "value": "74 kW / 100 ch ; 142 N·m",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Boîte",
+              "value": "Automatique CVT",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Portes",
+              "value": "5",
+              "status": "caracteristique"
+            }
+          ]
+        },
+        {
+          "label": "Sécurité et aides",
+          "items": [
+            {
+              "label": "Airbags avant et latéraux avant",
+              "status": "serie"
+            },
+            {
+              "label": "ABS et aide au freinage d’urgence",
+              "status": "serie"
+            },
+            {
+              "label": "Aide au stationnement arrière",
+              "status": "serie"
+            },
+            {
+              "label": "Verrouillage électrique et automatique en roulant",
+              "status": "serie"
+            },
+            {
+              "label": "ISOFIX",
+              "status": "serie"
+            },
+            {
+              "label": "Régulateur et limiteur",
+              "status": "serie"
+            },
+            {
+              "label": "Roue de secours",
+              "status": "serie"
+            }
+          ]
+        },
+        {
+          "label": "Multimédia et extérieur",
+          "items": [
+            {
+              "label": "Écran tactile 10 pouces avec radio et réplication smartphone par câble",
+              "status": "serie"
+            },
+            {
+              "label": "Combiné TFT de 3,5 pouces",
+              "status": "serie"
+            },
+            {
+              "label": "Roues Flexwheel de 16 pouces",
+              "status": "serie"
+            },
+            {
+              "label": "Blanc Glacier",
+              "status": "serie"
+            }
+          ]
+        },
+        {
+          "label": "Options du configurateur",
+          "items": [
+            {
+              "label": "Peinture Gris Schiste ou Noir Nacré",
+              "value": "+4 000 DH par peinture",
+              "status": "option"
+            },
+            {
+              "label": "Jantes alliage Tamia de 16 pouces",
+              "value": "+2 000 DH",
+              "status": "option"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "dacia-sandero": {
+    "Streetway Essential 1.0 TCe 100 ch": {
+      "source": "https://www.dacia.ma/notre-gamme/sandero-citadine/configurateur.html",
+      "checkedAt": "2026-12-13",
+      "sections": [
+        {
+          "label": "Moteur",
+          "items": [
+            {
+              "label": "Énergie et cylindrée",
+              "value": "Essence, 999 cm³, 3 cylindres",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Puissance et couple",
+              "value": "74 kW / 100 ch ; 160 N·m",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Boîte",
+              "value": "Manuelle à 5 rapports",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Portes",
+              "value": "5",
+              "status": "caracteristique"
+            }
+          ]
+        },
+        {
+          "label": "Sécurité et aides",
+          "items": [
+            {
+              "label": "Airbags avant et latéraux avant",
+              "status": "serie"
+            },
+            {
+              "label": "ABS et aide au freinage d’urgence",
+              "status": "serie"
+            },
+            {
+              "label": "Aide au stationnement arrière",
+              "status": "serie"
+            },
+            {
+              "label": "Verrouillage électrique et automatique en roulant",
+              "status": "serie"
+            },
+            {
+              "label": "ISOFIX",
+              "status": "serie"
+            },
+            {
+              "label": "Régulateur et limiteur",
+              "status": "serie"
+            },
+            {
+              "label": "Roue de secours",
+              "status": "serie"
+            },
+            {
+              "label": "Mode Eco",
+              "status": "serie"
+            }
+          ]
+        },
+        {
+          "label": "Multimédia et extérieur",
+          "items": [
+            {
+              "label": "Media Control avec commandes au volant, prise jack, USB-C et 2 haut-parleurs",
+              "status": "serie"
+            },
+            {
+              "label": "Combiné TFT de 3,5 pouces",
+              "status": "serie"
+            },
+            {
+              "label": "Enjoliveurs Elma de 15 pouces",
+              "status": "serie"
+            },
+            {
+              "label": "Blanc Glacier",
+              "status": "serie"
+            }
+          ]
+        },
+        {
+          "label": "Options du configurateur",
+          "items": [
+            {
+              "label": "Pack avec écran 10 pouces, console centrale, volant cuir et antenne requin",
+              "value": "+4 000 DH",
+              "status": "option"
+            },
+            {
+              "label": "Deux peintures alternatives",
+              "value": "+3 800 DH par peinture",
+              "status": "option"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "dacia-logan": {
+    "Essential TCe 100": {
+      "source": "https://www.dacia.ma/notre-gamme/logan-berline/configurateur.html",
+      "checkedAt": "2026-12-13",
+      "sections": [
+        {
+          "label": "Moteur et carrosserie",
+          "items": [
+            {
+              "label": "Moteur",
+              "value": "TCe 100 essence",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Boîte",
+              "value": "Manuelle à 5 rapports",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Carrosserie",
+              "value": "Berline, 4 portes",
+              "status": "caracteristique"
+            }
+          ]
+        },
+        {
+          "label": "Sécurité et aides",
+          "items": [
+            {
+              "label": "Airbags avant et latéraux avant",
+              "status": "serie"
+            },
+            {
+              "label": "ABS et aide au freinage d’urgence",
+              "status": "serie"
+            },
+            {
+              "label": "Verrouillage électrique et automatique en roulant",
+              "status": "serie"
+            },
+            {
+              "label": "Aide au stationnement arrière",
+              "status": "serie"
+            },
+            {
+              "label": "ISOFIX aux places latérales arrière",
+              "status": "serie"
+            },
+            {
+              "label": "Roue de secours complète",
+              "status": "serie"
+            },
+            {
+              "label": "Mode Eco",
+              "status": "serie"
+            }
+          ]
+        },
+        {
+          "label": "Confort et extérieur",
+          "items": [
+            {
+              "label": "Sellerie Essential",
+              "status": "serie"
+            },
+            {
+              "label": "Blanc Glacier",
+              "status": "serie"
+            }
+          ]
+        },
+        {
+          "label": "Options du configurateur",
+          "items": [
+            {
+              "label": "Peinture Gris Schiste ou Noir Nacré",
+              "value": "+3 800 DH par peinture",
+              "status": "option"
+            }
+          ]
+        }
+      ],
+      "note": "Dacia liste aussi le Pack Confort à 4 000 DH dans les accessoires : écran 10 pouces, console, volant cuir et antenne requin."
+    }
+  },
+  "dacia-duster": {
+    "Essential diesel": {
+      "source": "https://www.dacia.ma/notre-gamme/suv-duster/configurateur.html",
+      "checkedAt": "2026-12-13",
+      "sections": [
+        {
+          "label": "Moteur et gabarit",
+          "items": [
+            {
+              "label": "Énergie",
+              "value": "Diesel",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Places et portes",
+              "value": "5 places, 5 portes",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Longueur × largeur hors rétroviseurs × hauteur",
+              "value": "4 343 × 1 921 × 1 616 mm",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Empattement",
+              "value": "2 657 mm",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Garde au sol en charge",
+              "value": "209 mm",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Volume du coffre annoncé",
+              "value": "594 à 1 696 dm³",
+              "status": "caracteristique"
+            }
+          ]
+        },
+        {
+          "label": "Sécurité et aides",
+          "items": [
+            {
+              "label": "Airbags frontaux, latéraux avant et rideaux",
+              "status": "serie"
+            },
+            {
+              "label": "ABS et contrôle de trajectoire",
+              "status": "serie"
+            },
+            {
+              "label": "Aide au démarrage en côte",
+              "status": "serie"
+            },
+            {
+              "label": "Régulateur et limiteur",
+              "status": "serie"
+            },
+            {
+              "label": "Surveillance de pression des pneus",
+              "status": "serie"
+            },
+            {
+              "label": "Radars de recul",
+              "status": "serie"
+            },
+            {
+              "label": "ISOFIX",
+              "status": "serie"
+            },
+            {
+              "label": "Roue de secours",
+              "status": "serie"
+            },
+            {
+              "label": "Allumage automatique des feux",
+              "status": "serie"
+            }
+          ]
+        },
+        {
+          "label": "Confort et extérieur",
+          "items": [
+            {
+              "label": "Climatisation manuelle",
+              "status": "serie"
+            },
+            {
+              "label": "Vitres avant électriques et arrière manuelles",
+              "status": "serie"
+            },
+            {
+              "label": "Rétroviseurs extérieurs réglables électriquement, chauffants et rabattables manuellement",
+              "status": "serie"
+            },
+            {
+              "label": "Banquette rabattable 40/60",
+              "status": "serie"
+            },
+            {
+              "label": "Combiné analogique couleur",
+              "status": "serie"
+            },
+            {
+              "label": "Barres de toit longitudinales",
+              "status": "serie"
+            },
+            {
+              "label": "Feux de croisement LED",
+              "status": "serie"
+            },
+            {
+              "label": "Roues en tôle de 16 pouces",
+              "status": "serie"
+            },
+            {
+              "label": "Blanc Glacier",
+              "status": "serie"
+            }
+          ]
+        },
+        {
+          "label": "Options du configurateur",
+          "items": [
+            {
+              "label": "Peinture Gris Schiste ou Kaki Lichen",
+              "value": "+4 800 DH par peinture",
+              "status": "option"
+            }
+          ]
+        },
+        {
+          "label": "À confirmer",
+          "items": [
+            {
+              "label": "Puissance, couple et boîte",
+              "value": "Non précisés pour ce moteur dans le configurateur consulté",
+              "status": "non_documente"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "renault-kardian": {
+    "Équilibre 1.0 TCe 100 X-Tronic": {
+      "source": "https://www.renault.ma/vehicules-particuliers/kardian/configurateur.html",
+      "checkedAt": "2026-12-13",
+      "sections": [
+        {
+          "label": "Moteur et gabarit",
+          "items": [
+            {
+              "label": "Moteur",
+              "value": "Essence, 999 cm³",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Puissance et couple",
+              "value": "74 kW / 100 ch ; 160 N·m",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Boîte",
+              "value": "Automatique X-Tronic (CVT)",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Longueur",
+              "value": "4 120 mm",
+              "status": "caracteristique"
+            },
+            {
+              "label": "Portes",
+              "value": "5",
+              "status": "caracteristique"
+            }
+          ]
+        },
+        {
+          "label": "Sécurité et aides",
+          "items": [
+            {
+              "label": "Airbags frontaux conducteur et passager",
+              "status": "serie"
+            },
+            {
+              "label": "ABS, ESP et aide au freinage d’urgence",
+              "status": "serie"
+            },
+            {
+              "label": "Régulateur de vitesse",
+              "status": "serie"
+            },
+            {
+              "label": "ISOFIX aux places arrière",
+              "status": "serie"
+            },
+            {
+              "label": "Allumage automatique des phares",
+              "status": "serie"
+            }
+          ]
+        },
+        {
+          "label": "Confort et multimédia",
+          "items": [
+            {
+              "label": "Climatisation manuelle",
+              "status": "serie"
+            },
+            {
+              "label": "Vitres avant et arrière électriques",
+              "status": "serie"
+            },
+            {
+              "label": "Rétroviseurs extérieurs à réglage électrique",
+              "status": "serie"
+            },
+            {
+              "label": "Siège conducteur réglable en hauteur",
+              "status": "serie"
+            },
+            {
+              "label": "Banquette rabattable 1/3–2/3",
+              "status": "serie"
+            },
+            {
+              "label": "Accoudoir central avant",
+              "status": "serie"
+            },
+            {
+              "label": "Instrumentation TFT de 7 pouces",
+              "status": "serie"
+            },
+            {
+              "label": "Barres de toit fixes",
+              "status": "serie"
+            },
+            {
+              "label": "Projecteurs LED",
+              "status": "serie"
+            },
+            {
+              "label": "Enjoliveurs bicolores de 16 pouces",
+              "status": "serie"
+            },
+            {
+              "label": "Blanc Glacier",
+              "status": "serie"
+            }
+          ]
+        },
+        {
+          "label": "Options du configurateur",
+          "items": [
+            {
+              "label": "Caméra arrière",
+              "value": "+1 900 DH",
+              "status": "option"
+            },
+            {
+              "label": "Aide au stationnement arrière",
+              "value": "+800 DH",
+              "status": "option"
+            },
+            {
+              "label": "Jantes alliage Movement de 16 pouces",
+              "value": "+2 000 DH",
+              "status": "option"
+            },
+            {
+              "label": "Six peintures alternatives",
+              "value": "+4 000 DH par peinture",
+              "status": "option"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "changan-cs55-phev": {
+    "Exclusive": {
+      "source": "https://connect.changan.ma/FT%20CS55%20PHEV.pdf#page=2",
+      "checkedAt": "2026-12-13",
+      "note": "L’autonomie électrique annoncée est mesurée en CLTC, pas en WLTP. Le prix affiché exclut l’immatriculation et la peinture métallisée.",
+      "sections": [
+        {
+          "label": "Moteur, batterie et recharge",
+          "items": [
+            {
+              "label": "Moteur essence",
+              "status": "caracteristique",
+              "value": "1 493 cm³ · 110 ch"
+            },
+            {
+              "label": "Moteur électrique",
+              "status": "caracteristique",
+              "value": "215 ch · 330 N·m"
+            },
+            {
+              "label": "Puissance combinée annoncée",
+              "status": "caracteristique",
+              "value": "325 ch"
+            },
+            {
+              "label": "Boîte",
+              "status": "caracteristique",
+              "value": "E-CVT"
+            },
+            {
+              "label": "Autonomie électrique annoncée",
+              "status": "caracteristique",
+              "value": "120 km CLTC"
+            },
+            {
+              "label": "Batterie",
+              "status": "caracteristique",
+              "value": "LFP · 18,4 kWh"
+            },
+            {
+              "label": "Recharge",
+              "status": "caracteristique",
+              "value": "AC uniquement, jusqu’à 3,3 kW"
+            },
+            {
+              "label": "0–100 km/h",
+              "status": "caracteristique",
+              "value": "7,3 s"
+            },
+            {
+              "label": "Longueur × largeur × hauteur",
+              "status": "caracteristique",
+              "value": "4 539 × 1 865 × 1 680 mm"
+            },
+            {
+              "label": "Empattement",
+              "status": "caracteristique",
+              "value": "2 656 mm"
+            },
+            {
+              "label": "Volume de coffre annoncé",
+              "status": "caracteristique",
+              "value": "475 L"
+            },
+            {
+              "label": "Réservoir",
+              "status": "caracteristique",
+              "value": "51 L"
+            },
+            {
+              "label": "Poids à vide",
+              "status": "caracteristique",
+              "value": "1 735 kg"
+            },
+            {
+              "label": "Garantie batterie annoncée",
+              "status": "caracteristique",
+              "value": "8 ans / 200 000 km"
+            }
+          ]
+        },
+        {
+          "label": "Sécurité et aides",
+          "items": [
+            {
+              "label": "Airbags avant, latéraux et rideaux",
+              "status": "serie"
+            },
+            {
+              "label": "Stabilité et antipatinage",
+              "status": "serie",
+              "value": "ESP, TCS"
+            },
+            {
+              "label": "Surveillance de pression des pneus",
+              "status": "serie"
+            },
+            {
+              "label": "Freinage automatique d’urgence",
+              "status": "serie",
+              "value": "Véhicules, piétons et cyclistes"
+            },
+            {
+              "label": "Maintien dans la voie et alerte de ligne",
+              "status": "serie"
+            },
+            {
+              "label": "Surveillance des angles morts",
+              "status": "serie"
+            },
+            {
+              "label": "Alerte d’ouverture de porte",
+              "status": "serie"
+            },
+            {
+              "label": "Trafic arrière transversal",
+              "status": "serie",
+              "value": "Alerte et freinage"
+            },
+            {
+              "label": "Régulateur adaptatif",
+              "status": "serie",
+              "value": "Stop & Go"
+            },
+            {
+              "label": "Caméra panoramique 540°",
+              "status": "serie",
+              "value": "Enregistrement de conduite"
+            },
+            {
+              "label": "Radars arrière",
+              "status": "serie"
+            }
+          ]
+        },
+        {
+          "label": "Confort et équipement",
+          "items": [
+            {
+              "label": "Accès et démarrage sans clé",
+              "status": "serie"
+            },
+            {
+              "label": "Climatisation automatique",
+              "status": "serie"
+            },
+            {
+              "label": "Sièges avant électriques et ventilés",
+              "status": "serie"
+            },
+            {
+              "label": "Sellerie en cuir",
+              "status": "serie"
+            },
+            {
+              "label": "Toit panoramique ouvrant",
+              "status": "serie",
+              "value": "Fermeture automatique en cas de pluie"
+            },
+            {
+              "label": "Hayon électrique",
+              "status": "serie"
+            },
+            {
+              "label": "Écran tactile",
+              "status": "serie",
+              "value": "12,3 pouces"
+            },
+            {
+              "label": "Apple CarPlay et Android Auto",
+              "status": "serie",
+              "value": "Sans fil"
+            },
+            {
+              "label": "Chargeur par induction",
+              "status": "serie"
+            },
+            {
+              "label": "V2L",
+              "status": "serie"
+            },
+            {
+              "label": "Jantes alliage",
+              "status": "serie",
+              "value": "19 pouces"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "omoda-3": {
+    "OMODA 3 1.5L ESS CVT LUX": {
+      "source": "https://www.omodaauto.ma/fr/gamme/omoda-maroc-cfao-mobility/Omoda3",
+      "checkedAt": "2026-12-13",
+      "note": "La fiche officielle consultée ne donne pas de tarif pour cette version ni de liste d’options payantes.",
+      "sections": [
+        {
+          "label": "Moteur et dimensions",
+          "items": [
+            {
+              "label": "Moteur",
+              "status": "caracteristique",
+              "value": "Essence · 1 499 cm³"
+            },
+            {
+              "label": "Puissance",
+              "status": "caracteristique",
+              "value": "83 kW"
+            },
+            {
+              "label": "Couple",
+              "status": "caracteristique",
+              "value": "143 N·m"
+            },
+            {
+              "label": "Boîte",
+              "status": "caracteristique",
+              "value": "CVT"
+            },
+            {
+              "label": "Transmission",
+              "status": "caracteristique",
+              "value": "Traction 4×2"
+            },
+            {
+              "label": "Places",
+              "status": "caracteristique",
+              "value": "5"
+            },
+            {
+              "label": "Coffre annoncé",
+              "status": "caracteristique",
+              "value": "341 L"
+            },
+            {
+              "label": "Empattement",
+              "status": "caracteristique",
+              "value": "2 555 mm"
+            },
+            {
+              "label": "Garde au sol",
+              "status": "caracteristique",
+              "value": "156 mm"
+            },
+            {
+              "label": "Longueur × largeur × hauteur",
+              "status": "caracteristique",
+              "value": "4 200 × 1 760 × 1 570 mm"
+            }
+          ]
+        },
+        {
+          "label": "Sécurité et stationnement",
+          "items": [
+            {
+              "label": "Freinage ABS et contrôle de stabilité",
+              "status": "serie",
+              "value": "ABS et ESP"
+            },
+            {
+              "label": "Airbags frontaux",
+              "status": "serie",
+              "value": "Conducteur et passager"
+            },
+            {
+              "label": "Aide au démarrage en côte",
+              "status": "serie"
+            },
+            {
+              "label": "Aide au stationnement arrière",
+              "status": "serie"
+            },
+            {
+              "label": "Caméra de recul",
+              "status": "serie"
+            },
+            {
+              "label": "Régulateur de vitesse",
+              "status": "serie"
+            },
+            {
+              "label": "Éclairage avant LED",
+              "status": "serie"
+            }
+          ]
+        },
+        {
+          "label": "Habitacle et équipement",
+          "items": [
+            {
+              "label": "Accès mains libres",
+              "status": "serie"
+            },
+            {
+              "label": "Climatisation automatique",
+              "status": "serie"
+            },
+            {
+              "label": "Écran tactile",
+              "status": "serie",
+              "value": "10 pouces"
+            },
+            {
+              "label": "Android Auto, Bluetooth et USB",
+              "status": "serie"
+            },
+            {
+              "label": "Affichage tête haute",
+              "status": "serie"
+            },
+            {
+              "label": "Recharge sans fil",
+              "status": "serie"
+            },
+            {
+              "label": "Toit panoramique ouvrant",
+              "status": "serie",
+              "value": "Commande électrique"
+            },
+            {
+              "label": "Navigation",
+              "status": "serie"
+            },
+            {
+              "label": "Rétroviseurs rabattables électriquement",
+              "status": "serie"
+            },
+            {
+              "label": "Roue de secours",
+              "status": "serie"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

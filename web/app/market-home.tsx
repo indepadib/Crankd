@@ -1,7 +1,9 @@
 import Link from 'next/link';
+import Image from 'next/image';
 import { ArrowDownRight, ArrowRight, ArrowUpRight, CarFront, CircleHelp, ClipboardList, Gauge, Wrench } from 'lucide-react';
 import { Navbar } from '@/components/Navbar';
 import { primaryCards, cardPath } from '@/lib/new-car-seo';
+import { marketNews, marketNewsPath } from '@/lib/new-car-market-news';
 
 const destinations = [
     { href: '/marketplace/parts', title: 'Pièces auto', detail: 'Recherche par modèle ou référence.', action: 'Chercher une pièce', icon: Wrench },
@@ -50,15 +52,15 @@ export default function MarketHome() {
     return <div className="min-h-screen bg-[#0d0d0e] text-[#fbf8f4]">
         <Navbar />
         <main id="contenu" className="mx-auto w-full max-w-[90rem] px-4 pt-20 sm:px-8 sm:pt-24 lg:px-12">
-            <section aria-labelledby="market-title" className="relative isolate overflow-hidden rounded-[1.4rem] border border-[#42352c] bg-[#161312] px-5 pb-4 pt-7 sm:px-7 sm:pb-6 sm:pt-12 lg:px-10 lg:pt-15">
+            <section aria-labelledby="market-title" className="relative isolate overflow-hidden rounded-[1.4rem] border border-[#42352c] bg-[#161312] px-5 pb-4 pt-7 sm:px-7 sm:pb-6 sm:pt-12 lg:px-10 lg:pt-12">
                 <div aria-hidden="true" className="pointer-events-none absolute right-0 top-0 -z-10 h-full w-full bg-[radial-gradient(ellipse_at_86%_23%,#56341f_0%,transparent_55%)] opacity-75" />
                 <div className="pointer-events-none absolute right-0 top-0 -z-10 hidden h-[28rem] w-[58%] sm:block lg:right-5 lg:top-3 lg:w-[55%]">
                     <div className="absolute inset-0 z-10 bg-gradient-to-r from-[#161312] via-transparent to-transparent" />
                     <GarageIllustration />
                 </div>
-                <div className="relative max-w-[38rem] pb-6 sm:pb-9 lg:pb-12">
+                <div className="relative max-w-[43rem] pb-6 sm:pb-9 lg:pb-12">
                     <p className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[.2em] text-[#ffc49f]"><span className="h-px w-5 bg-[#ff873f]"/> VROOQ · Marché automobile marocain</p>
-                    <h1 id="market-title" className="mt-3 text-[clamp(1.95rem,8.7vw,5.35rem)] font-black leading-[.96] tracking-[-.055em]">
+                    <h1 id="market-title" className="mt-3 text-[clamp(1.95rem,8.7vw,5rem)] font-black leading-[.96] tracking-[-.055em]">
                         La bonne pièce.<br/><span className="text-[#ff985d]">La bonne voiture.</span>
                     </h1>
                     <p className="mt-4 max-w-[32rem] text-sm leading-relaxed text-[#eee1d6] sm:text-base">
@@ -88,6 +90,23 @@ export default function MarketHome() {
                     <p className="text-sm text-[#c4bcb6]">Décris-la pour demander un devis aux vendeurs disponibles.</p>
                 </div>
                 <Link href="/marketplace/parts/request" className={`inline-flex min-h-11 items-center gap-2 rounded-lg bg-[#f7f0e9] px-4 text-sm font-extrabold text-[#171312] hover:bg-white ${focus}`}>Demander un devis <ArrowRight aria-hidden="true" className="h-4 w-4"/></Link>
+            </section>
+
+            <section aria-labelledby="public-feed-title" className="mt-5 grid gap-4 overflow-hidden rounded-2xl border border-white/15 bg-[#191717] lg:grid-cols-[.85fr_1.15fr]">
+                <div className="flex flex-col justify-center p-5 sm:p-8">
+                    <p className="text-[11px] font-extrabold uppercase tracking-[.17em] text-[#ffc49f]">Le fil · Sans inscription</p>
+                    <h2 id="public-feed-title" className="mt-2 text-3xl font-black tracking-tight">L’auto au Maroc, côté terrain.</h2>
+                    <p className="mt-2 max-w-md text-sm leading-6 text-zinc-300">Nouveautés, tarifs à vérifier et équipements qui changent vraiment d’une finition à l’autre.</p>
+                    <Link href="/feed" className={`mt-3 inline-flex min-h-11 w-fit items-center gap-2 text-sm font-bold text-[#ffb283] underline underline-offset-4 ${focus}`}>Lire le fil <ArrowRight aria-hidden="true" className="h-4 w-4" /></Link>
+                </div>
+                <figure className="bg-black/30">
+                <Link href={marketNewsPath+'#'+marketNews[1].slug} className={`group relative isolate flex min-h-52 items-end overflow-hidden px-5 py-5 sm:min-h-56 sm:px-8 ${focus}`}>
+                    <Image src="/voitures/renault-boreal-2026.jpg" alt="" fill sizes="(min-width: 1024px) 50vw, 100vw" className="-z-20 object-cover object-[50%_44%]" />
+                    <span aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-t from-black via-black/65 to-black/5" />
+                    <span className="flex max-w-lg items-center gap-3 text-lg font-black leading-tight group-hover:underline sm:text-2xl">{marketNews[1].title} <ArrowUpRight aria-hidden="true" className="h-5 w-5 shrink-0 text-[#ffab7a]" /></span>
+                </Link>
+                <figcaption className="px-5 py-2 text-xs text-zinc-300 sm:px-8">Photo recadrée : <a href="https://commons.wikimedia.org/wiki/File:2026_Renault_Boreal_front_view_01.png" className="underline">Autosdeprimera</a> · <a href="https://creativecommons.org/licenses/by/3.0/" className="underline">CC BY 3.0</a></figcaption>
+                </figure>
             </section>
 
             <div className="grid gap-7 py-10 sm:py-14 lg:grid-cols-[1.35fr_1fr]">

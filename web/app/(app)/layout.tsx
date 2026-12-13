@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { Sidebar } from '@/components/Sidebar';
+import { Navbar } from '@/components/Navbar';
 import { Dock } from '@/components/Dock';
 import { ActivationGuide } from '@/components/ActivationGuide';
 import { SessionHealthNotice } from '@/components/SessionHealthNotice';
@@ -21,7 +22,14 @@ export default function AppLayout({
     children: React.ReactNode
 }) {
     const { authError,user,loading,recovering } = useAuth();
-    const partsFocus = PARTS_FOCUS_ROUTES.has(usePathname());
+    const path = usePathname();
+    const partsFocus = PARTS_FOCUS_ROUTES.has(path);
+    if (path === '/feed' && (!user || loading || recovering || authError)) {
+        return <div className="min-h-screen bg-carbon text-text-main">
+            <Navbar />
+            <main id="contenu" className="mx-auto max-w-7xl px-4 pb-12 pt-24 sm:px-8 sm:pt-28">{children}</main>
+        </div>;
+    }
     return (
         <div className="min-h-screen bg-carbon text-text-main">
             {/* Desktop Sidebar */}

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Home from './market-home';
+import { MemberLanding } from '@/components/MemberLanding';
 
 const title = 'Pièces auto et voitures neuves ou d’occasion au Maroc | VROOQ';
 const description = 'Cherche des pièces par modèle ou référence, découvre les annonces d’occasion et compare les voitures neuves au Maroc. Catalogues accessibles sans compte.';
@@ -13,5 +14,5 @@ export const metadata: Metadata = {
 };
 
 export default function HomePage() {
-    return <Home />;
+    return <MemberLanding><Home /></MemberLanding>;
 }

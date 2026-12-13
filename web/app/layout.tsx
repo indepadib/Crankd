@@ -26,7 +26,7 @@ export default function RootLayout({
     children: React.ReactNode;
 }>) {
     return (
-        <html lang="en" suppressHydrationWarning>
+        <html lang="fr-MA" data-scroll-behavior="smooth" suppressHydrationWarning>
             <body className={`${inter.variable} antialiased bg-carbon text-text-main`}>
                 <Providers>
                     {children}
