@@ -49,7 +49,7 @@ export function editionPrice(value:unknown) {
 }
 
 export function editionPriceLabel(value:string|null) {
-  return value==='showroom'?'Prix showroom':value==='turnkey'?'Prix clé en main':'Type de prix non précisé';
+  return value==='showroom'?'Prix showroom':value==='turnkey'?'Prix clé en main':value==='configurator'?'Tarif configurateur, frais à confirmer':'Type de prix non précisé';
 }
 
 export function nextEditionSelection(ids:string[],id:string) {

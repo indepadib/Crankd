@@ -1,6 +1,9 @@
 import type { Card } from './new-car-seo';
+import { verifiedCarBatch } from './new-car-verified-batch';
 
-export const photoNotes = {
+type PhotoNote={file:string;author:string;width:number;height:number;source:string;license:string;licenseUrl:string;angle:string;changes?:string};
+
+const basePhotoNotes = {
  'renault-clio': {
     file:'/voitures/clio-my25.jpg', author:'M 93', width:960, height:546,
     source:'https://commons.wikimedia.org/wiki/File:Renault_Clio_(V,_Facelift)_%E2%80%93_f_02092025.jpg',
@@ -19,7 +22,9 @@ export const photoNotes = {
     license:'CC0 1.0', licenseUrl:'https://creativecommons.org/publicdomain/zero/1.0/',
     angle:'Hybride rechargeable · Traction ou intégrale',
  },
-} satisfies Record<Card['slug'],{file:string;author:string;width:number;height:number;source:string;license:string;licenseUrl:string;angle:string}>;
+};
+
+export const photoNotes = { ...basePhotoNotes, ...Object.fromEntries(verifiedCarBatch.map(car=>[car.slug,{...car.photo,angle:[car.powerHp+' ch',car.gearbox,car.fuel].join(' · ')}])) } as Record<Card['slug'],PhotoNote>;
 
 const currency = new Intl.NumberFormat('fr-MA',{maximumFractionDigits:0});
 export const carMoney = (value:number) => currency.format(value)+' DH';

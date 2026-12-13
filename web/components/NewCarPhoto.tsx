@@ -11,7 +11,7 @@ export function NewCarPhoto({ card, onDetail=false }: {card:Card;onDetail?:boole
                 className={`h-full w-full object-cover ${onDetail?'':'object-center'}`}/>
         </div>
         <figcaption className={`text-[11px] leading-relaxed text-zinc-400 ${onDetail?'pt-2':'px-4 pt-2'}`}>
-            Photo du modèle, finition locale non garantie. <a className="underline underline-offset-2" href={photo.source}>{photo.author} / Wikimedia Commons</a> · <a className="underline underline-offset-2" href={photo.licenseUrl}>{photo.license}</a> · cadrage d’affichage adapté.
+            Photo du modèle, finition locale non garantie. <a className="underline underline-offset-2" href={photo.source}>{photo.author} / Wikimedia Commons</a> · <a className="underline underline-offset-2" href={photo.licenseUrl}>{photo.license}</a> · {photo.changes ?? 'Cadrage d’affichage adapté.'}
         </figcaption>
     </figure>;
 }

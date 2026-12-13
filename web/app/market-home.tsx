@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { ArrowDownRight, ArrowRight, ArrowUpRight, CarFront, CircleHelp, ClipboardList, Gauge, Wrench } from 'lucide-react';
 import { Navbar } from '@/components/Navbar';
-import { cards, cardPath } from '@/lib/new-car-seo';
+import { primaryCards, cardPath } from '@/lib/new-car-seo';
 
 const destinations = [
     { href: '/marketplace/parts', title: 'Pièces auto', detail: 'Recherche par modèle ou référence.', action: 'Chercher une pièce', icon: Wrench },
@@ -95,7 +95,7 @@ export default function MarketHome() {
                     <h2 id="model-title" className="text-2xl font-black tracking-tight">Modèles à comparer</h2>
                     <p className="mt-1 text-sm text-[#c4bcb6]">Fiches et finitions du catalogue marocain.</p>
                     <ul className="mt-3 divide-y divide-white/12 border-y border-white/12">
-                        {cards.map(card => <li key={card.slug}><Link href={cardPath(card)} className={`flex min-h-12 items-center justify-between gap-3 py-2 text-sm font-bold hover:text-[#ffad7e] ${focus}`}>{card.label} <ArrowUpRight aria-hidden="true" className="h-4 w-4 text-[#ffab7a]"/></Link></li>)}
+                        {primaryCards.map(card => <li key={card.slug}><Link href={cardPath(card)} className={`flex min-h-12 items-center justify-between gap-3 py-2 text-sm font-bold hover:text-[#ffad7e] ${focus}`}>{card.label} <ArrowUpRight aria-hidden="true" className="h-4 w-4 text-[#ffab7a]"/></Link></li>)}
                     </ul>
                 </section>
                 <section aria-labelledby="act-title" className="rounded-2xl border border-white/12 px-5 py-5">
