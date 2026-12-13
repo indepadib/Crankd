@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loginDestination, pendingQuoteLogin, quoteLoginHref } from '../lib/part-request-login.ts';
+import { loginDestination, pendingQuoteLogin, quoteLoginHref, marketAuthHref } from '../lib/part-request-login.ts';
 
 test('email login returns only to the existing quote page, with a known category', () => {
   assert.equal(quoteLoginHref('carrosserie'),'/login?intent=parts-quote&category=carrosserie');
@@ -22,4 +22,13 @@ test('arbitrary destination, vehicle id and duplicate intents cannot affect the 
   assert.equal(loginDestination('?intent=parts-quote&next=https://example.test&vehicle=unknown',null),'/marketplace/parts/request');
   assert.equal(loginDestination('?intent=parts-quote&intent=other',null),'/feed');
   assert.equal(loginDestination('',JSON.stringify({path:'https://example.test',startedAt:1}),2),'/feed');
+});
+
+test('signup and login preserve only an allowlisted marketplace action', () => {
+  assert.equal(marketAuthHref('/signup', '?intent=parts-quote&category=carrosserie&next=//bad.test'), '/signup?intent=parts-quote&category=carrosserie');
+  assert.equal(marketAuthHref('/signup', '?intent=vehicle-listing&next=//bad.test'), '/signup?intent=vehicle-listing');
+  assert.equal(marketAuthHref('/signup', '?intent=vehicle-listing&intent=parts-quote'), '/signup');
+  assert.equal(loginDestination('?intent=vehicle-listing', null), '/create?type=listing');
+  assert.equal(loginDestination('?code=callback', pendingQuoteLogin('?intent=vehicle-listing', 100), 200), '/create?type=listing');
+  assert.equal(loginDestination('', pendingQuoteLogin('?intent=vehicle-listing', 100), 600101), '/feed');
 });

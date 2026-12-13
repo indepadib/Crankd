@@ -1,5 +1,7 @@
 'use client';
 
+import Link from 'next/link';
+import { vehicleListingLoginHref } from '@/lib/part-request-login';
 import React, { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -169,7 +171,6 @@ function CreateFormContent() {
     const [price, setPrice] = useState('');
     const [mileage, setMileage] = useState('');
     const [location, setLocation] = useState('');
-    const [vin, setVin] = useState('');
     const [engine, setEngine] = useState('');
     const [transmission, setTransmission] = useState('Manual');
     const [extColor, setExtColor] = useState('');
@@ -242,7 +243,6 @@ function CreateFormContent() {
         if (saved) {
             try {
                 const parsed = JSON.parse(saved);
-                setVin(parsed.vin || '');
                 setEngine(parsed.engine || '');
                 setTransmission(parsed.transmission || 'Manual');
                 setExtColor(parsed.color || '');
@@ -370,14 +370,12 @@ function CreateFormContent() {
         const finalImg = customImageUrl.trim() || imageUrl;
 
         const richDescription = JSON.stringify({
-            vin,
             engine,
             transmission,
             exteriorColor: extColor,
             interiorColor: intColor,
             mods: listingMods,
-            text: body,
-            vehicleId: selectedVehicleId || null
+            text: body
         });
 
         try {
@@ -476,7 +474,6 @@ function CreateFormContent() {
         setDynoHp('');
         setModList('');
         setModCost('');
-        setVin('');
         setEngine('');
         setTransmission('Manual');
         setExtColor('');
@@ -506,6 +503,14 @@ function CreateFormContent() {
             setRequiredGear([...requiredGear, item]);
         }
     };
+
+    if (!user) {
+        return <section className="mx-auto max-w-lg space-y-4 rounded-3xl border border-white/10 bg-steel p-6">
+            <h1 className="text-xl font-black text-white">Un compte pour publier</h1>
+            <p className="text-sm text-zinc-300">Tu peux consulter les annonces sans compte. Connecte-toi ou crée un compte pour publier.</p>
+            <Link href={searchParams.get('type') === 'listing' ? vehicleListingLoginHref : '/login'} className="inline-flex rounded-xl bg-orange-500 px-4 py-3 text-sm font-bold text-black">Se connecter ou créer un compte</Link>
+        </section>;
+    }
 
     return (
         <div className="space-y-8 max-w-3xl mx-auto pb-12">
@@ -918,16 +923,6 @@ function CreateFormContent() {
                         </div>
 
                         <div className="grid grid-cols-2 gap-4">
-                            <div className="space-y-1.5">
-                                <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest font-mono">VIN / Chassis Code</label>
-                                <input
-                                    type="text"
-                                    value={vin}
-                                    onChange={e => setVin(e.target.value)}
-                                    placeholder="WBA333X..."
-                                    className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder-text-muted text-sm focus:outline-none"
-                                />
-                            </div>
                             <div className="space-y-1.5">
                                 <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest font-mono">Engine Config</label>
                                 <input

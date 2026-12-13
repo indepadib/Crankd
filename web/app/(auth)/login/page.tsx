@@ -6,12 +6,17 @@ import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthProvider';
-import { loginDestination, pendingQuoteLogin, pendingQuoteLoginKey } from '@/lib/part-request-login';
+import { loginDestination, pendingQuoteLogin, pendingQuoteLoginKey, marketAuthHref } from '@/lib/part-request-login';
 import { Eye, EyeOff, Mail, Lock, ArrowRight, ShieldAlert } from 'lucide-react';
 
 export default function LoginPage() {
     const router = useRouter();
     const { user, loading: authLoading } = useAuth();
+    const [signupHref, setSignupHref] = useState('/signup');
+    useEffect(() => {
+        const timer = window.setTimeout(() => setSignupHref(marketAuthHref('/signup', window.location.search)), 0);
+        return () => window.clearTimeout(timer);
+    }, []);
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
@@ -189,7 +194,7 @@ export default function LoginPage() {
 
             <p className="text-zinc-500 text-xs text-center font-semibold">
                 Pas encore de compte ?{' '}
-                <Link href="/signup" className="text-signal-orange hover:text-orange-400 transition-colors">
+                <Link href={signupHref} className="text-signal-orange hover:text-orange-400 transition-colors">
                     Créer un compte
                 </Link>
             </p>

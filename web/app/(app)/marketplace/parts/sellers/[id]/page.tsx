@@ -5,14 +5,15 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { ArrowLeft, MapPin, Store } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
-import { PartListing, moneyMAD } from '@/lib/parts';
+import { PUBLIC_PART_SHOP_COLUMNS, PartListing, moneyMAD } from '@/lib/parts';
 
+type PublicShopPart = Pick<PartListing, 'id' | 'title' | 'compatible_make' | 'compatible_model' | 'price_mad'>;
 type PublicSeller = { seller_id: string; shop_name: string; seller_kind: string; city: string; verification_status: string };
 
 export default function PublicSellerPage() {
   const { id } = useParams<{ id: string }>();
   const [seller, setSeller] = useState<PublicSeller | null>(null);
-  const [listings, setListings] = useState<PartListing[]>([]);
+  const [listings, setListings] = useState<PublicShopPart[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -29,11 +30,11 @@ export default function PublicSellerPage() {
       }
       setSeller(publicSeller);
       const { data: items, error: listingError } = await supabase.from('part_listings')
-        .select('*').eq('seller_id', id).eq('status', 'active').gt('quantity', 0)
+        .select(PUBLIC_PART_SHOP_COLUMNS).eq('seller_id', id).eq('status', 'active').gt('quantity', 0)
         .order('created_at', { ascending: false }).limit(100);
       if (!active) return;
       if (listingError) setError('Impossible de charger le catalogue pour le moment.');
-      else setListings((items || []) as PartListing[]);
+      else setListings((items || []) as PublicShopPart[]);
       setLoading(false);
     }
     void load();

@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
+import { MarketSections } from '@/components/MarketSections';
 import { Navbar } from '@/components/Navbar';
 import {
     Car,
@@ -109,6 +110,7 @@ export default function Home() {
 
             {/* The first screen shows the actual quote journey, not sample stock. */}
             <section className="relative z-10 mx-auto w-full max-w-7xl px-4 pb-10 pt-24 sm:px-6 md:pb-16 md:pt-36">
+                <div className="mb-4"><MarketSections /></div>
                 <div className="relative overflow-hidden rounded-[32px] border border-white/10 bg-gradient-to-br from-[#211811] via-[#141315] to-[#0b0b0c] p-5 shadow-2xl sm:p-8 md:p-12">
                     <div className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr] lg:items-center lg:gap-14">
                         <div>
