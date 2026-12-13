@@ -8,6 +8,7 @@ import { useAuth } from '@/context/AuthProvider';
 import { supabase } from '@/lib/supabase';
 import { VehicleMakeModelPicker } from '@/components/VehicleMakeModelPicker';
 import { PartTypePicker } from '@/components/PartTypePicker';
+import { normalizePartCategory } from '@/lib/parts';
 
 type Car={id:string;make:string;model:string;year:number};
 type Spec={fuel_type:string|null;engine_code:string|null};
@@ -38,6 +39,13 @@ function RequestContent(){
   const [specLoading,setSpecLoading]=useState(false);
   const revision=useRef(0);
   const [garageNotice,setGarageNotice]=useState('');
+
+  useEffect(()=>{
+    const suggested=normalizePartCategory(new URLSearchParams(window.location.search).get('category'));
+    if(!suggested)return;
+    const timer=window.setTimeout(()=>setCategory(current=>current||suggested),0);
+    return()=>window.clearTimeout(timer);
+  },[]);
 
   useEffect(()=>{
     if(!user||!session?.access_token||authError)return;

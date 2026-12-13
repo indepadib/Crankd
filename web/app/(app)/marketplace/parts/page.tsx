@@ -6,7 +6,7 @@ import Image from 'next/image';
 import { ArrowRight, Box, MapPin, PackageSearch, Plus, Search, ShieldCheck, SlidersHorizontal } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthProvider';
-import { PART_CATEGORIES, PART_CONDITIONS, PartListing, moneyMAD, partConditionLabel } from '@/lib/parts';
+import { PART_CATEGORIES, PART_CONDITIONS, PartListing, moneyMAD, normalizePartCategory, partConditionLabel, partRequestPath } from '@/lib/parts';
 
 type GarageCar = {
   id: string; make: string; model: string; year: number;
@@ -36,7 +36,7 @@ function PartsMarketplaceContent() {
   const [catalogRetry,setCatalogRetry]=useState(0);
 
   useEffect(()=>{
-    const timer=window.setTimeout(()=>{const requested=new URLSearchParams(window.location.search).get('category');if(requested&&PART_CATEGORIES.some(c=>c.value===requested))setCategory(requested);},0);
+    const timer=window.setTimeout(()=>{const requested=normalizePartCategory(new URLSearchParams(window.location.search).get('category'));if(requested)setCategory(requested);},0);
     return()=>window.clearTimeout(timer);
   },[]);
 
@@ -97,7 +97,7 @@ function PartsMarketplaceContent() {
   }, [user?.id,garageRetry]);
 
   const activeGarageVehicle = garageVehicles.find(vehicle => vehicle.id === selectedVehicle);
-  const requestHref='/marketplace/parts/request'+(activeGarageVehicle?'?vehicle='+encodeURIComponent(activeGarageVehicle.id):'');
+  const requestHref=partRequestPath(category,activeGarageVehicle?.id);
   const hasFilters = Boolean(query || category || condition || city || selectedVehicle);
   function clearFilters(){setQuery('');setCategory('');setCondition('');setCity('');setSelectedVehicle('');}
 
