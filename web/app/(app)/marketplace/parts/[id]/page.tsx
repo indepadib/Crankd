@@ -7,15 +7,17 @@ import { useParams, useRouter } from 'next/navigation';
 import { ArrowLeft, Box, Check, MapPin, Package, ShieldAlert, Store, Truck } from 'lucide-react';
 import { useAuth } from '@/context/AuthProvider';
 import { supabase } from '@/lib/supabase';
-import { PartListing, moneyMAD, partCategoryLabel, partConditionLabel, readableError } from '@/lib/parts';
+import { PUBLIC_PART_DETAIL_COLUMNS, PartListing, moneyMAD, partCategoryLabel, partConditionLabel, readableError } from '@/lib/parts';
 import {wheelSummary} from '@/lib/wheel-specs';
+
+type PublicPartDetail = Omit<PartListing, 'created_at' | 'compatible_fuel' | 'compatible_engine_code'>;
 
 export default function PartDetailsPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const { user } = useAuth();
   const requestId = useRef<string | null>(null);
-  const [part, setPart] = useState<PartListing | null>(null);
+  const [part, setPart] = useState<PublicPartDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -30,11 +32,11 @@ export default function PartDetailsPage() {
     let active = true;
     async function load() {
       const { data, error: fetchError } = await supabase.from('part_listings')
-        .select('*').eq('id', params.id).single();
+        .select(PUBLIC_PART_DETAIL_COLUMNS).eq('id', params.id).single();
       if (!active) return;
       if (fetchError) setError('Annonce introuvable ou indisponible.');
       else {
-        const listing = data as PartListing;
+        const listing = data as PublicPartDetail;
         setPart(listing);
         setShipping(listing.offers_delivery ? 'delivery' : 'pickup');
       }

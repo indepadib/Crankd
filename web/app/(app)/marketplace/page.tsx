@@ -7,10 +7,18 @@ import { Search, X, Shield, MapPin, Gauge } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { DetailModal } from '@/components/ui/DetailModal';
 import { usePreferences } from '@/hooks/usePreferences';
+import { MarketSections } from '@/components/MarketSections';
+import { vehicleListingLoginHref } from '@/lib/part-request-login';
 import { useAuth } from '@/context/AuthProvider';
 
+function publicSellerName(value: unknown) {
+    const profile = Array.isArray(value) ? value[0] : value;
+    const name = profile?.username;
+    return typeof name === 'string' && name.trim() ? '@' + name : 'Vendeur VROOQ';
+}
+
 export default function MarketplacePage() {
-    const { session, loading: authLoading, recovering, authError } = useAuth();
+    const { user, session, loading: authLoading, recovering, authError } = useAuth();
     const [search, setSearch] = useState('');
     const [listings, setListings] = useState<any[]>([]);
     const { formatCurrency, formatDistance } = usePreferences();
@@ -29,7 +37,7 @@ export default function MarketplacePage() {
         async function loadListings() {
             try {
                 const { data, error } = await supabase.from('listings')
-                    .select('*, profiles:seller_id(username)')
+                    .select('id,make,model,year,price,currency,mileage,mileage_unit,description,location,images,profiles:seller_id(username)')
                     .eq('status', 'active')
                     .order('created_at', { ascending: false })
                     .limit(100);
@@ -38,7 +46,7 @@ export default function MarketplacePage() {
                 setListings((data || []).map((listing) => ({
                     ...listing,
                     image_url: listing.images?.[0] || '',
-                    seller_username: listing.profiles?.username ? '@' + listing.profiles.username : 'Vendeur VROOQ',
+                    seller_username: publicSellerName(listing.profiles),
                     verified: false,
                 })));
                 setCatalogError('');
@@ -75,22 +83,16 @@ export default function MarketplacePage() {
 
     return (
         <div className="space-y-8">
-            <section className="rounded-3xl border border-orange-500/25 bg-gradient-to-r from-[#312114] via-[#22201d] to-[#191a1d] px-6 py-6 md:px-8 md:py-8">
-                <div className="flex flex-wrap items-center justify-between gap-5">
-                    <div>
-                        <p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-orange-300">Nouveau · VROOQ Parts</p>
-                        <h2 className="text-2xl font-black text-white md:text-3xl">Acheter & vendre des pièces auto d’occasion</h2>
-                        <p className="mt-2 max-w-2xl text-sm text-zinc-300">Moteur, carrosserie, accessoires : recherchez par modèle et référence, publiez vos pièces, organisez vos commandes.</p>
-                    </div>
-                    <Link href="/marketplace/parts" className="inline-flex items-center rounded-xl bg-orange-500 px-5 py-3 text-sm font-black text-black hover:bg-orange-400">Explorer les pièces →</Link>
+            <MarketSections current="/marketplace" />
+            <div className="flex flex-wrap items-end justify-between gap-4">
+                <div>
+                    <h1 className="text-4xl font-black tracking-tight text-white">Voitures d’occasion</h1>
+                    <p className="mt-2 text-sm text-zinc-300">Consulte les annonces sans compte. Un compte est nécessaire pour publier.</p>
                 </div>
-                <p className="mt-4 text-xs text-zinc-400">Marketplace pilote · Paiement et livraison automatiques en cours d’intégration.</p>
-            </section>
-            {/* Header */}
-            <div>
-                <p className="text-text-dim text-sm font-bold uppercase tracking-wider mb-1">Marché automobile</p>
-                <h1 className="text-4xl font-black tracking-tighter text-white uppercase italic">Marketplace</h1>
-                <p className="text-text-dim mt-2">Véhicules publiés par les membres. Vérifiez les informations directement dans chaque annonce.</p>
+                <Link href={user ? '/create?type=listing' : vehicleListingLoginHref}
+                    className="inline-flex min-h-11 items-center rounded-xl bg-orange-500 px-4 py-2 text-sm font-black text-black hover:bg-orange-400">
+                    Publier une voiture
+                </Link>
             </div>
 
             {/* Search + Filter */}
@@ -113,7 +115,7 @@ export default function MarketplacePage() {
             {unpublishedLocalCount > 0 && (
                 <div role="status" className="rounded-2xl border border-amber-500/25 bg-amber-500/10 p-4 text-sm leading-6 text-amber-100">
                     {unpublishedLocalCount} ancienne(s) annonce(s) stockée(s) uniquement dans ce navigateur ne sont pas visibles par les acheteurs.
-                    <Link href="/create" className="ml-1 font-bold underline underline-offset-4">Publier réellement une annonce</Link>
+                    <Link href={user ? "/create?type=listing" : vehicleListingLoginHref} className="ml-1 font-bold underline underline-offset-4">Publier réellement une annonce</Link>
                 </div>
             )}
             {catalogError && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-500/25 bg-red-500/10 p-4 text-sm text-red-200"><span>{catalogError}</span><button type="button" onClick={()=>{setLoading(true);setCatalogError("");setRetry(n=>n+1);}} className="min-h-11 rounded-xl border border-red-400/30 px-4 font-bold">Réessayer</button></div>}
@@ -183,7 +185,7 @@ export default function MarketplacePage() {
                                 <div className="flex items-center justify-between mt-3 pt-3 border-t border-white/5">
                                     <span className="text-xs text-text-dim font-semibold">{listing.seller_username || listing.seller}</span>
                                     <button className="px-3 py-1.5 bg-signal-orange/10 border border-signal-orange/20 text-signal-orange text-xs font-bold rounded-lg hover:bg-signal-orange hover:text-white transition-all">
-                                        View Deal
+                                        Voir l’annonce
                                     </button>
                                 </div>
                             </div>

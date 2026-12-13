@@ -6,7 +6,14 @@ import Image from 'next/image';
 import { ArrowRight, Box, MapPin, PackageSearch, Plus, Search, ShieldCheck, SlidersHorizontal } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthProvider';
-import { PART_CATEGORIES, PART_CONDITIONS, PartListing, moneyMAD, normalizePartCategory, partConditionLabel, partRequestPath } from '@/lib/parts';
+import { MarketSections } from '@/components/MarketSections';
+import { quoteLoginHref } from '@/lib/part-request-login';
+import { PART_CATEGORIES, PART_CONDITIONS, PUBLIC_PART_CATALOG_COLUMNS, type PartListing, moneyMAD, normalizePartCategory, partConditionLabel, partRequestPath } from '@/lib/parts';
+
+type PublicPartCatalogRow = Pick<PartListing,
+  'id' | 'title' | 'description' | 'category' | 'part_condition' | 'part_brand' | 'oem_reference' |
+  'compatible_make' | 'compatible_model' | 'compatible_fuel' | 'compatible_engine_code' |
+  'compatible_year_from' | 'compatible_year_to' | 'city' | 'price_mad' | 'images' | 'created_at'>;
 
 type GarageCar = {
   id: string; make: string; model: string; year: number;
@@ -22,7 +29,7 @@ function PartsMarketplaceContent() {
   const { user } = useAuth();
   const [garageVehicles, setGarageVehicles] = useState<GarageCar[]>([]);
   const [selectedVehicle, setSelectedVehicle] = useState('');
-  const [parts, setParts] = useState<PartListing[]>([]);
+  const [parts, setParts] = useState<PublicPartCatalogRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
@@ -46,14 +53,14 @@ function PartsMarketplaceContent() {
       setLoading(true);setError('');
       try {
       const { data, error: fetchError } = await supabase.from('part_listings')
-        .select('*').eq('status', 'active').gt('quantity', 0)
+        .select(PUBLIC_PART_CATALOG_COLUMNS).eq('status', 'active').gt('quantity', 0)
         .order('created_at', { ascending: false }).limit(150);
       if (!active) return;
       if (fetchError) {
         console.warn('[VROOQ Parts] Catalogue non disponible:', fetchError.code);
         setError('Notre catalogue de pièces est temporairement indisponible. Le service est en cours de configuration.');
       }
-      else setParts((data || []) as PartListing[]);
+      else setParts((data || []) as PublicPartCatalogRow[]);
       } catch {if(active)setError('Catalogue temporairement indisponible.');}
       finally {if(active)setLoading(false);}
     }
@@ -97,7 +104,7 @@ function PartsMarketplaceContent() {
   }, [user?.id,garageRetry]);
 
   const activeGarageVehicle = garageVehicles.find(vehicle => vehicle.id === selectedVehicle);
-  const requestHref=partRequestPath(category,activeGarageVehicle?.id);
+  const requestHref=user ? partRequestPath(category,activeGarageVehicle?.id) : quoteLoginHref(category);
   const hasFilters = Boolean(query || category || condition || city || selectedVehicle);
   function clearFilters(){setQuery('');setCategory('');setCondition('');setCity('');setSelectedVehicle('');}
 
@@ -129,6 +136,7 @@ function PartsMarketplaceContent() {
 
   return (
     <div className="space-y-8 pb-12">
+      <MarketSections current="/marketplace/parts" />
       <header className="relative overflow-hidden rounded-[28px] border border-white/10 bg-gradient-to-br from-[#211810] via-[#191919] to-[#111213] p-7 md:p-10">
         <div className="relative z-10 max-w-3xl space-y-4">
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] text-orange-300">
@@ -138,12 +146,13 @@ function PartsMarketplaceContent() {
           <p className="max-w-xl text-sm leading-6 text-zinc-300 md:text-base">Pièces automobiles neuves et d’occasion : recherchez une référence annoncée par un vendeur, vérifiez son état et demandez des devis si vous ne trouvez pas la pièce. La compatibilité doit être confirmée avant toute commande.</p>
           <div className="flex flex-wrap gap-3 pt-2">
             <Link href={requestHref} className="inline-flex items-center gap-2 rounded-xl bg-orange-500 px-5 py-3 text-sm font-bold text-black hover:bg-orange-400"><Search className="h-4 w-4"/> Demander une pièce / des devis</Link>
-            <Link href="/marketplace/parts/requests" className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-5 py-3 text-sm font-semibold text-white">Mes demandes de devis</Link>
+            {user && <Link href="/marketplace/parts/requests" className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-5 py-3 text-sm font-semibold text-white">Mes demandes de devis</Link>}
             <Link href="/marketplace/parts/new" className="inline-flex items-center gap-2 rounded-xl border border-orange-500/30 bg-transparent px-5 py-3 text-sm font-bold text-orange-200 transition hover:bg-orange-500/10"><Plus className="h-4 w-4" /> Vendre une pièce</Link>
-            <Link href="/marketplace/parts/orders" className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-5 py-3 text-sm font-semibold text-white hover:bg-white/15">Mes commandes <ArrowRight className="h-4 w-4" /></Link>
-            <Link href="/marketplace/parts/mine" className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-5 py-3 text-sm font-semibold text-white hover:bg-white/15">Mes annonces <ArrowRight className="h-4 w-4" /></Link>
-            <Link href="/marketplace/parts/sell" className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-5 py-3 text-sm font-semibold text-white hover:bg-white/15">Ma boutique <ArrowRight className="h-4 w-4" /></Link>
+            {user && <Link href="/marketplace/parts/orders" className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-5 py-3 text-sm font-semibold text-white hover:bg-white/15">Mes commandes <ArrowRight className="h-4 w-4" /></Link>}
+            {user && <Link href="/marketplace/parts/mine" className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-5 py-3 text-sm font-semibold text-white hover:bg-white/15">Mes annonces <ArrowRight className="h-4 w-4" /></Link>}
+            {user && <Link href="/marketplace/parts/sell" className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-5 py-3 text-sm font-semibold text-white hover:bg-white/15">Ma boutique <ArrowRight className="h-4 w-4" /></Link>}
           </div>
+          {!user && <p className="text-xs text-zinc-400">Consulte les annonces sans compte. Un compte est requis pour demander un devis, commander ou publier.</p>}
         </div>
         <div className="pointer-events-none absolute -right-12 -top-16 h-72 w-72 rounded-full bg-orange-600/10 blur-3xl" />
       </header>

@@ -4,6 +4,7 @@ import { FormEvent, Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowLeft, ArrowRight, CarFront, CheckCircle2, Eye, EyeOff, LockKeyhole, Store, Users } from 'lucide-react';
+import { loginDestination, marketAuthHref, pendingQuoteLogin, pendingQuoteLoginKey } from '@/lib/part-request-login';
 import { supabase } from '@/lib/supabase';
 
 type Intent = 'buy' | 'sell' | 'both';
@@ -13,6 +14,15 @@ const cities = ['Casablanca','Rabat','Mohammedia','Tanger','Marrakech','Fès','M
 function SignupForm() {
   const router = useRouter();
   const query = useSearchParams();
+  const search = query.toString();
+  const loginHref = marketAuthHref('/login', search);
+  function rememberAction() {
+    const pending = pendingQuoteLogin(search);
+    try {
+      if (pending) sessionStorage.setItem(pendingQuoteLoginKey, pending);
+      else sessionStorage.removeItem(pendingQuoteLoginKey);
+    } catch { /* A blocked tab store does not prevent signup. */ }
+  }
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [intent, setIntent] = useState<Intent>(() => query.get('mode') === 'seller' ? 'sell' : 'buy');
   const [username, setUsername] = useState(() => query.get('username')?.replace(/\s/g,'') || '');
@@ -39,6 +49,7 @@ function SignupForm() {
     setGoogleLoading(true);
     setError('');
     try {
+      rememberAction();
       // Use the same allowlisted callback and session handling as Google login.
       // Supabase creates a new account if the verified Google identity is new.
       const { data, error: oauthError } = await supabase.auth.signInWithOAuth({
@@ -77,6 +88,7 @@ function SignupForm() {
     setSaving(true);
     setError('');
     try {
+      rememberAction();
       const mappedIntent = sellerIntent ? 'sell' : 'buy';
       const {data,error: signupError} = await supabase.auth.signUp({
         email: email.trim().toLowerCase(), password,
@@ -93,7 +105,8 @@ function SignupForm() {
       });
       if (signupError) throw signupError;
       if (data.session) {
-        router.replace(sellerIntent ? '/marketplace/parts/sell' : '/garage/add');
+        try { sessionStorage.removeItem(pendingQuoteLoginKey); } catch {}
+        router.replace(loginHref !== '/login' ? loginDestination(search, null) : sellerIntent ? '/marketplace/parts/sell' : '/garage/add');
       } else {
         setSuccess(true);
       }
@@ -107,8 +120,8 @@ function SignupForm() {
       <section className="space-y-5 rounded-3xl border border-orange-500/25 bg-orange-500/[0.05] p-6 text-center">
         <CheckCircle2 className="mx-auto h-12 w-12 text-orange-400" />
         <h1 className="text-2xl font-black text-white">Plus qu’une confirmation !</h1>
-        <p className="text-sm leading-7 text-zinc-300">Ouvre l’e-mail de confirmation, puis reconnecte-toi. {sellerIntent ? 'Tu pourras ensuite activer ta boutique gratuitement.' : 'Tu pourras ensuite ajouter ta voiture.'}</p>
-        <Link href="/login" className="inline-flex rounded-xl bg-orange-500 px-5 py-3 text-sm font-black text-black">Aller à la connexion</Link>
+        <p className="text-sm leading-7 text-zinc-300">Ouvre l’e-mail de confirmation, puis reconnecte-toi. {loginHref !== '/login' ? 'Tu pourras reprendre ton action après connexion.' : sellerIntent ? 'Tu pourras ensuite activer ta boutique gratuitement.' : 'Tu pourras ensuite ajouter ta voiture.'}</p>
+        <Link href={loginHref} className="inline-flex rounded-xl bg-orange-500 px-5 py-3 text-sm font-black text-black">Aller à la connexion</Link>
       </section>
     );
   }
@@ -194,7 +207,7 @@ function SignupForm() {
           </div>
         </form>
       )}
-      <p className="text-center text-xs text-zinc-400">Déjà inscrit ? <Link href="/login" className="font-bold text-orange-400">Se connecter</Link></p>
+      <p className="text-center text-xs text-zinc-400">Déjà inscrit ? <Link href={loginHref} className="font-bold text-orange-400">Se connecter</Link></p>
     </div>
   );
 }
