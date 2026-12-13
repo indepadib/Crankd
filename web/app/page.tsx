@@ -10,13 +10,14 @@ import {
     MapPin, 
     Users, 
     ChevronRight, 
-    Sparkles, 
     ShieldCheck, 
     Gauge, 
     TrendingUp,
     Compass,
     ArrowUpRight,
-    ArrowRight
+    ArrowRight,
+    Wrench,
+    ClipboardList
 } from 'lucide-react';
 
 const INVENTORY = [
@@ -106,60 +107,46 @@ export default function Home() {
                 />
             </div>
 
-            {/* ── 1. CINEMATIC HERO SECTION ── */}
-            <section className="relative z-10 pt-32 pb-16 md:pt-40 md:pb-24 max-w-7xl mx-auto px-6 w-full">
-                <div className="rounded-[40px] bg-gradient-to-b from-[#111113] to-[#0b0b0c] border border-white/5 p-8 md:p-12 relative overflow-hidden shadow-2xl">
-                    {/* Corner accents */}
-                    <div className="absolute top-0 left-0 w-24 h-[1px] bg-gradient-to-r from-signal-orange to-transparent" />
-                    <div className="absolute top-0 left-0 w-[1px] h-24 bg-gradient-to-b from-signal-orange to-transparent" />
-
-                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end relative z-10">
-                        {/* Title Copy */}
-                        <div className="lg:col-span-8 space-y-6">
-                            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-white/5 bg-white/5 text-zinc-400 text-xs font-mono">
-                                <Sparkles className="w-3 h-3 text-signal-orange animate-pulse" />
-                                <span>VROOQ Maroc · Bêta ouverte</span>
-                            </div>
-                            <h1 className="text-5xl sm:text-6xl md:text-8xl font-black tracking-tighter uppercase italic leading-[0.85] text-white">
-                                TON GARAGE.<br />
-                                TES PIÈCES.<span className="text-signal-orange">.</span>
+            {/* The first screen shows the actual quote journey, not sample stock. */}
+            <section className="relative z-10 mx-auto w-full max-w-7xl px-4 pb-10 pt-24 sm:px-6 md:pb-16 md:pt-36">
+                <div className="relative overflow-hidden rounded-[32px] border border-white/10 bg-gradient-to-br from-[#211811] via-[#141315] to-[#0b0b0c] p-5 shadow-2xl sm:p-8 md:p-12">
+                    <div className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr] lg:items-center lg:gap-14">
+                        <div>
+                            <p className="text-xs font-black uppercase tracking-[0.19em] text-orange-300">VROOQ Parts · Maroc</p>
+                            <h1 className="mt-3 max-w-2xl text-[2.55rem] font-black leading-[1.02] tracking-tight text-white sm:text-5xl lg:text-7xl">
+                                La bonne pièce commence par <span className="text-orange-400">ton modèle.</span>
                             </h1>
-                        </div>
-
-                        {/* Specs Widgets (Top Right) */}
-                        <div className="lg:col-span-4 flex justify-start lg:justify-end gap-12 border-l lg:border-l border-white/5 lg:pl-12 py-2">
-                            <div>
-                                <span className="block text-zinc-500 text-[10px] font-mono uppercase tracking-widest mb-1">Devise locale</span>
-                                <span className="text-3xl md:text-4xl font-black tracking-tight text-white italic">MAD</span>
+                            <p className="mt-4 max-w-md text-[15px] leading-relaxed text-zinc-300">
+                                Cherche une pièce d’occasion par modèle ou référence. Si tu ne la trouves pas, découvre comment déposer une demande de devis.
+                            </p>
+                            <div className="mt-5 flex flex-wrap items-center gap-2 sm:gap-4">
+                                <Link href="/marketplace/parts" className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-orange-500 px-4 py-3 text-sm font-black text-zinc-950 hover:bg-orange-400 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-orange-400">
+                                    Trouver une pièce <ArrowRight aria-hidden="true" className="h-4 w-4" />
+                                </Link>
+                                <Link href="/marketplace/parts/request" className="inline-flex min-h-12 items-center px-2 text-sm font-bold text-zinc-200 underline-offset-4 hover:underline">Voir comment demander un devis</Link>
                             </div>
-                            <div>
-                                <span className="block text-zinc-500 text-[10px] font-mono uppercase tracking-widest mb-1">Marché pilote</span>
-                                <span className="text-3xl md:text-4xl font-black tracking-tight text-white italic">Maroc</span>
-                            </div>
+                            <p className="mt-2 text-xs text-zinc-400">Offres et devis selon les vendeurs disponibles.</p>
                         </div>
-                    </div>
-
-                    {/* Supercar Main Presentation Image */}
-                    <div className="relative my-8 md:my-12 w-full h-[250px] md:h-[420px] rounded-3xl overflow-hidden group">
-                        <img 
-                            src="https://images.unsplash.com/photo-1614162692292-7ac56d7f7f1e?w=1600&q=80" 
-                            alt="Porsche 911 Silhouette" 
-                            className="w-full h-full object-cover grayscale opacity-90 transition-transform duration-1000 group-hover:scale-105"
-                        />
-                        {/* Curved Vignette Overlay */}
-                        <div className="absolute inset-0 bg-gradient-to-t from-[#0b0b0c] via-transparent to-transparent" />
-                        <div className="absolute inset-x-0 bottom-6 flex justify-center">
-                            <Link 
-                                href="/signup"
-                                className="px-6 py-3.5 bg-signal-orange hover:bg-orange-600 text-white font-bold rounded-2xl text-xs uppercase tracking-wider transition-all duration-300 shadow-lg shadow-orange-600/30 hover:scale-105 active:scale-98 flex items-center gap-2"
-                            >
-                                Créer mon compte <ArrowRight className="h-4 w-4" />
-                            </Link>
+                        <div className="rounded-2xl border border-orange-400/25 bg-black/25 p-4 sm:p-5">
+                            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-orange-300">Les bons repères</p>
+                            <ol className="mt-3 divide-y divide-white/10 text-sm">
+                                {[
+                                    { icon: Car, title: 'Ta voiture', detail: 'Identifie la marque et le modèle' },
+                                    { icon: Wrench, title: 'Ta pièce', detail: 'Vérifie la référence avant de choisir' },
+                                    { icon: ClipboardList, title: 'Pièce introuvable ?', detail: 'Consulte le parcours de demande' },
+                                ].map(({ icon: Icon, title, detail }, index) => (
+                                    <li key={title} className="grid grid-cols-[1.25rem_1fr_auto] items-center gap-3 py-2.5">
+                                        <Icon aria-hidden="true" className="h-4 w-4 text-orange-400" />
+                                        <span><strong className="block text-white">{title}</strong><span className="text-xs text-zinc-400">{detail}</span></span>
+                                        <span aria-hidden="true" className="font-mono text-xs text-zinc-400">0{index + 1}</span>
+                                    </li>
+                                ))}
+                            </ol>
                         </div>
                     </div>
 
                     {/* Onboarding Username Form */}
-                    <div className="max-w-xl mx-auto border-t border-white/5 pt-8">
+                    <div className="max-w-xl mx-auto mt-8 border-t border-white/5 pt-6">
                         <p className="text-center text-xs text-zinc-400 font-medium mb-4">
                             Un seul compte pour ta voiture, tes clubs et, si tu le souhaites, ta boutique de pièces :
                         </p>
@@ -182,7 +169,7 @@ export default function Home() {
                                 type="submit"
                                 className="px-6 py-3 bg-white text-[#070708] font-bold rounded-xl text-xs uppercase tracking-wider hover:bg-zinc-200 transition-all active:scale-[0.97] flex items-center justify-center gap-1.5"
                             >
-                                Claim Username
+                                Choisir mon pseudo
                                 <ChevronRight className="h-4 w-4" />
                             </button>
                         </form>
