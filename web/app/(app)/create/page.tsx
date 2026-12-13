@@ -176,6 +176,7 @@ function CreateFormContent() {
     const [extColor, setExtColor] = useState('');
     const [intColor, setIntColor] = useState('');
     const [listingMods, setListingMods] = useState('');
+    const [listingPhoto, setListingPhoto] = useState<File | null>(null);
     const [selectedVehicleId, setSelectedVehicleId] = useState('');
 
     // Convoy specific states
@@ -360,14 +361,21 @@ function CreateFormContent() {
     const handlePublishListing = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!user) {
-            setError('You must be logged in to list a vehicle.');
+            setError('Connecte-toi pour publier une voiture.');
             return;
         }
 
+        if (loading) return;
+        if (!listingPhoto || listingPhoto.size < 1 || listingPhoto.size > 5 * 1024 * 1024
+            || !['image/jpeg', 'image/png', 'image/webp'].includes(listingPhoto.type)) {
+            setError('Choisis une photo réelle du véhicule au format JPG, PNG ou WebP (5 Mo max).');
+            return;
+        }
         setLoading(true);
         setError(null);
-
-        const finalImg = customImageUrl.trim() || imageUrl;
+        const storage = supabase.storage.from('vrooq-post-media');
+        const extension = listingPhoto.type === 'image/png' ? 'png' : listingPhoto.type === 'image/webp' ? 'webp' : 'jpg';
+        const photoPath = user.id + '/vehicle-listing-' + crypto.randomUUID() + '.' + extension;
 
         const richDescription = JSON.stringify({
             engine,
@@ -379,6 +387,11 @@ function CreateFormContent() {
         });
 
         try {
+            const identity = await supabase.auth.getUser();
+            if (identity.error || identity.data.user?.id !== user.id) throw new Error('Connexion à renouveler.');
+            const uploaded = await storage.upload(photoPath, listingPhoto, { contentType: listingPhoto.type, upsert: false });
+            if (uploaded.error) throw uploaded.error;
+            const finalImg = storage.getPublicUrl(photoPath).data.publicUrl;
             const { error } = await supabase.from('listings').insert({
                 seller_id: user.id,
                 make,
@@ -393,10 +406,14 @@ function CreateFormContent() {
                 images: [finalImg]
             });
 
-            if (error) throw error;
+            if (error) {
+                // A rejected write can be cleaned up; a lost response may mask a committed listing.
+                if (/^(22|23|42501)/.test(error.code)) await storage.remove([photoPath]).catch(() => undefined);
+                throw error;
+            }
         } catch (cause: unknown) {
-            console.error('[VROOQ] Publication failed', cause);
-            setError("Publication impossible pour le moment. Rien n’a été mis en ligne. Vérifie ta connexion et réessaie.");
+            console.error('[VROOQ] Listing publication not confirmed', cause);
+            setError("Publication non confirmée. Vérifie le catalogue avant de réessayer.");
             setLoading(false);
             return;
         }
@@ -479,6 +496,7 @@ function CreateFormContent() {
         setExtColor('');
         setIntColor('');
         setListingMods('');
+        setListingPhoto(null);
         setStartPoint('');
         setEndPoint('');
         setEventDate('');
@@ -991,32 +1009,13 @@ function CreateFormContent() {
                             />
                         </div>
 
-                        <div className="space-y-4">
-                            <ImageUpload 
-                                value={customImageUrl} 
-                                onChange={setCustomImageUrl} 
-                                label="Upload Listing Cover Image" 
-                            />
-                            
-                            <div className="space-y-2">
-                                <label className="text-[9px] font-black text-zinc-500 uppercase font-mono block">Or select from presets</label>
-                                <div className="flex gap-2 overflow-x-auto py-1">
-                                    {PRESET_IMAGES.map((img, idx) => (
-                                        <button
-                                            key={idx}
-                                            type="button"
-                                            onClick={() => {
-                                                setImageUrl(img);
-                                                setCustomImageUrl('');
-                                            }}
-                                            className={`relative w-12 h-12 rounded-lg overflow-hidden border-2 flex-shrink-0 ${imageUrl === img && !customImageUrl ? 'border-signal-orange' : 'border-transparent'}`}
-                                        >
-                                            <img src={img} alt="preset" className="w-full h-full object-cover" />
-                                        </button>
-                                    ))}
-                                </div>
-                            </div>
-                        </div>
+                        <label className="block space-y-2 text-sm font-semibold text-zinc-200">
+                            <span>Photo réelle du véhicule *</span>
+                            <input type="file" accept="image/jpeg,image/png,image/webp" required
+                                onChange={event => setListingPhoto(event.target.files?.[0] ?? null)}
+                                className="block w-full rounded-xl border border-white/15 bg-white/5 p-3 text-sm" />
+                            <span className="block text-xs font-normal text-zinc-400">JPG, PNG ou WebP, 5 Mo max. Évite les plaques, documents et coordonnées visibles.</span>
+                        </label>
 
                         {error && <div className="p-4 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-xs font-bold font-mono">{error}</div>}
 
