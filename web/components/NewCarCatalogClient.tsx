@@ -1,58 +1,155 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowUpRight, CarFront, Check, ChevronRight, GitCompareArrows, Search, SlidersHorizontal, X } from 'lucide-react';
+import Link from 'next/link';
+import { ArrowUpRight, Check, GitCompareArrows, Search } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
-import { indexVersions, loadMoroccoNewCars, selectCatalogModels } from '@/lib/new-car-catalog';
+import { cards, cardPath } from '@/lib/new-car-seo';
+import { catalogCollator, indexVersions, loadMoroccoNewCars, selectCatalogModels } from '@/lib/new-car-catalog';
 import type { Brand, Model, Version } from '@/lib/new-car-catalog';
+import {
+  catalogueKey, directoryBatchSize, directorySource, editionPrice, editionPriceLabel,
+  newCarDirectoryHref, nextEditionSelection, preferredSegments, readNewCarDirectory,
+} from '@/lib/new-car-directory';
 
-const segments=['Tous','Citadine','Berline','Compacte','SUV','Crossover','Monospace','Utilitaire'];
-const money=(n:number|null)=>n===null?'Prix à confirmer':new Intl.NumberFormat('fr-MA').format(n)+' DH';
-export default function NewCarsPage(){
+const numberFormat=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:0});
+const money=(n:number|null|undefined)=>n==null?'Tarif à compléter':numberFormat.format(n)+' DH';
+const field='min-h-11 rounded-lg border border-white/15 bg-zinc-900 px-3 text-sm text-white focus:border-orange-400 focus:outline-none';
+
+export default function NewCarCatalogClient() {
+  const [open,setOpen]=useState(false);
   const [brands,setBrands]=useState<Brand[]>([]);
   const [models,setModels]=useState<Model[]>([]);
   const [versions,setVersions]=useState<Version[]>([]);
-  const [loading,setLoading]=useState(true);
+  const [loaded,setLoaded]=useState(false);
   const [error,setError]=useState(false);
+  const [retry,setRetry]=useState(0);
   const [query,setQuery]=useState('');
-  const [brand,setBrand]=useState('all');
-  const [segment,setSegment]=useState('Tous');
+  const [brand,setBrand]=useState('');
+  const [segment,setSegment]=useState('');
   const [sort,setSort]=useState('brand');
-  const [selected,setSelected]=useState<string[]>([]);
   const [onlyPriced,setOnlyPriced]=useState(false);
+  const [selected,setSelected]=useState<string[]>([]);
+  const [limit,setLimit]=useState(directoryBatchSize);
+
   useEffect(()=>{
-    let live=true;
-    loadMoroccoNewCars(supabase).then(({brands,models,versions})=>{
-      if(!live)return;
-      setBrands(brands);setModels(models);setVersions(versions);
-    }).catch(()=>{if(live)setError(true);}).finally(()=>{if(live)setLoading(false);});
-    return()=>{live=false;};
+    const read=()=>{
+      const values=readNewCarDirectory(window.location.search,window.location.hash);
+      setOpen(values.enabled);
+      setQuery(values.query);setBrand(values.brand);setSegment(values.segment);setOnlyPriced(values.onlyPriced);setSort(values.sort);
+      setLimit(directoryBatchSize);
+    };
+    const timer=window.setTimeout(read,0);
+    window.addEventListener('popstate', read);
+    window.addEventListener('hashchange', read);
+    return ()=>{window.clearTimeout(timer);window.removeEventListener('popstate',read);window.removeEventListener('hashchange',read);};
   },[]);
+
+  useEffect(()=>{
+    if(!open||loaded||error)return;
+    let live=true;
+    loadMoroccoNewCars(supabase).then(result=>{
+      if(!live)return;
+      setBrands(result.brands);
+      setModels(result.models.map(m=>({...m,starting_price_mad:directorySource(m.starting_price_source_url,m.starting_price_verified_at)?editionPrice(m.starting_price_mad):null})));
+      setVersions(result.versions.map(v=>({...v,price_mad:directorySource(v.source_url,v.verified_at)?editionPrice(v.price_mad):null})));
+      setLoaded(true);
+    }).catch(()=>{if(live)setError(true);});
+    return()=>{live=false;};
+  },[open,loaded,error,retry]);
+
   const brandNames=useMemo(()=>new Map(brands.map(b=>[b.id,b.name])),[brands]);
-  const brandName=(id:string)=>brandNames.get(id)||'';
-  const modelById=(id:string)=>models.find(m=>m.id===id);
-  const versionIndex=useMemo(()=>indexVersions(versions),[versions]);
-  const visible=useMemo(()=>selectCatalogModels(models,brandNames,versionIndex,
-    {query,brand,segment,sort,onlyPriced}),[models,brandNames,versionIndex,query,brand,segment,sort,onlyPriced]);
-  const compare=versions.filter(v=>selected.includes(v.id));
-  return <section className="mx-auto max-w-7xl pb-36 text-white">
-    <section className="md:sticky md:top-0 md:z-20 mt-6 rounded-2xl border border-white/10 bg-zinc-950/95 p-4 shadow-2xl backdrop-blur-xl md:p-5" aria-label="Recherche et filtres">
-      <div className="grid gap-3 lg:grid-cols-[1.5fr_1fr_1fr_auto]">
-        <label className="relative"><Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500"/><input aria-label="Rechercher une marque, un modèle ou une version" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Marque, modèle, finition…" className="h-12 w-full rounded-xl border border-white/10 bg-white/5 pl-11 pr-4 text-sm outline-none focus:border-orange-400"/></label>
-        <select aria-label="Marque" value={brand} onChange={e=>setBrand(e.target.value)} className="h-12 rounded-xl border border-white/10 bg-zinc-900 px-4 text-sm"><option value="all">Toutes les marques</option>{brands.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select>
-        <select aria-label="Segment" value={segment} onChange={e=>setSegment(e.target.value)} className="h-12 rounded-xl border border-white/10 bg-zinc-900 px-4 text-sm">{segments.map(s=><option key={s}>{s}</option>)}</select>
-        <button type="button" onClick={()=>{setQuery('');setBrand('all');setSegment('Tous');setOnlyPriced(false);setSort('brand');}} className="flex h-12 items-center justify-center gap-2 rounded-xl border border-white/10 px-4 text-sm text-zinc-300 hover:bg-white/10"><X size={16}/> Effacer</button>
+  const segments=useMemo(()=>[...new Set([...preferredSegments,...models.flatMap(m=>m.segment?[m.segment]:[])])].sort(catalogCollator.compare),[models]);
+  const index=useMemo(()=>indexVersions(versions),[versions]);
+  const brandId=brand?brands.find(b=>catalogueKey(b.name)===catalogueKey(brand))?.id??'unmatched':'all';
+  const segmentMatch=segment?segments.find(s=>catalogueKey(s)===catalogueKey(segment))??segment:'Tous';
+  const visible=useMemo(()=>selectCatalogModels(models,brandNames,index,
+    {query,brand:brandId,segment:segmentMatch,sort,onlyPriced}),[models,brandNames,index,query,brandId,segmentMatch,sort,onlyPriced]);
+  const compare=selected.flatMap(id=>{const v=versions.find(x=>x.id===id);return v?[v]:[];});
+
+  function reset() {
+    setQuery('');setBrand('');setSegment('');setOnlyPriced(false);setSort('brand');setLimit(directoryBatchSize);
+  }
+  function editionTitle(v:Version) {
+    const model=models.find(m=>m.id===v.model_id);
+    return [model?brandNames.get(model.brand_id):null,model?.name,v.name].filter(Boolean).join(' ');
+  }
+  const shareHref=newCarDirectoryHref({query,brand,segment,sort,onlyPriced});
+
+  return <section aria-labelledby="directory-heading">
+    <div className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-white/10 bg-zinc-900 p-5 sm:p-6">
+      <div>
+        <p className="text-xs font-black uppercase tracking-widest text-orange-300">Référentiel · en cours d’enrichissement</p>
+        <h2 id="directory-heading" className="mt-2 text-2xl font-black">Catalogue complet</h2>
+        <p className="mt-1 max-w-xl text-sm text-zinc-300">Explore toutes les marques, y compris les modèles dont le tarif ou les finitions restent à compléter. Les fiches mises en avant au-dessus sont celles qui ont une photo et un tarif sourcés.</p>
       </div>
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-        <label className="flex items-center gap-2 text-xs text-zinc-400"><input type="checkbox" checked={onlyPriced} onChange={e=>setOnlyPriced(e.target.checked)} className="accent-orange-500"/> Prix renseigné uniquement</label>
-        <label className="flex items-center gap-2 text-xs text-zinc-400"><SlidersHorizontal size={15}/> Trier<select value={sort} onChange={e=>setSort(e.target.value)} className="bg-transparent font-semibold text-white"><option className="bg-zinc-900" value="brand">Marque A–Z</option><option className="bg-zinc-900" value="versions">Nombre de versions</option><option className="bg-zinc-900" value="price">Prix croissant</option></select></label>
+      <button type="button" aria-expanded={open} aria-controls="directory-filters" onClick={()=>setOpen(value=>!value)} className="min-h-11 rounded-lg border border-orange-400/50 px-4 text-sm font-bold text-orange-200 hover:bg-orange-500/10">{open?'Replier le catalogue':'Ouvrir le catalogue et ses filtres'}</button>
+    </div>
+    {open && <div id="directory-filters" className="mt-4">
+      <div className="grid gap-3 rounded-2xl border border-white/10 bg-zinc-950 p-4 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_auto]">
+        <label className="relative"><Search aria-hidden="true" size={17} className="pointer-events-none absolute left-3 top-3.5 text-zinc-400"/><input type="search" aria-label="Rechercher une marque, un modèle ou une version" value={query} onChange={event=>{setQuery(event.target.value);setLimit(directoryBatchSize)}} placeholder="Marque, modèle, finition…" className={field+' w-full pl-9'}/></label>
+        <select aria-label="Marque" className={field} value={brandId==='unmatched'?brand:brands.find(b=>b.id===brandId)?.name??''} onChange={event=>{setBrand(event.target.value);setLimit(directoryBatchSize)}}>
+          <option value="">Toutes les marques</option>{brand && brandId==='unmatched' && <option>{brand}</option>}
+          {brands.map(b=><option key={b.id} value={b.name}>{b.name}</option>)}
+        </select>
+        <select aria-label="Segment" value={segmentMatch==='Tous'?'':segmentMatch} className={field} onChange={event=>{setSegment(event.target.value);setLimit(directoryBatchSize)}}>
+          <option value="">Tous les segments</option>{segment && !segments.includes(segmentMatch) && <option>{segment}</option>}
+          {segments.map(s=><option key={s}>{s}</option>)}
+        </select>
+        <button type="button" onClick={reset} className={field+' font-bold'}>Réinitialiser</button>
+        <label className="flex items-center gap-2 text-sm text-zinc-300"><input type="checkbox" checked={onlyPriced} onChange={e=>{setOnlyPriced(e.target.checked);setLimit(directoryBatchSize)}} className="accent-orange-500"/> Tarif documenté uniquement</label>
+        <label className="flex items-center gap-2 text-sm text-zinc-300">Trier
+          <select className={field} value={sort} onChange={e=>{setSort(e.target.value);setLimit(directoryBatchSize)}}><option value="brand">Marque A–Z</option><option value="versions">Nombre de finitions</option><option value="price">Prix croissant</option></select>
+        </label>
+        <a className="inline-flex min-h-11 items-center text-sm font-bold text-orange-300 underline underline-offset-4" href={shareHref}>Lien vers ces filtres</a>
       </div>
-    </section>
-    <section className="mt-9">
-      <div className="mb-5 flex items-end justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-widest text-orange-400">Catalogue Maroc</p><h2 className="mt-1 text-2xl font-black md:text-3xl">Explorer les modèles</h2></div><p className="text-sm text-zinc-400">{visible.length} résultat{visible.length>1?'s':''}</p></div>
-      {loading?<div role="status" className="rounded-2xl border border-white/10 p-12 text-center text-zinc-400">Chargement du catalogue…</div>:error?<div role="alert" className="rounded-2xl border border-amber-500/20 p-10 text-center text-amber-200">Impossible de vérifier le catalogue Maroc pour le moment. Réessayez ultérieurement.</div>:visible.length===0?<div className="rounded-3xl border border-dashed border-white/20 bg-white/[.025] px-6 py-16 text-center"><CarFront className="mx-auto text-zinc-500" size={34}/><h3 className="mt-4 text-xl font-bold">Aucun modèle publié pour ces critères</h3><p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-zinc-400">Le référentiel des marques, modèles et finitions est en cours d'alimentation et de vérification. Nous n'affichons pas de fiches fictives pour remplir le catalogue.</p><button onClick={()=>{setQuery('');setBrand('all');setSegment('Tous');setOnlyPriced(false)}} className="mt-5 rounded-xl bg-white px-5 py-3 text-sm font-bold text-black">Réinitialiser les filtres</button></div>:<div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{visible.map(m=>{const trims=versionIndex.byModel.get(m.id)??[];const price=m.starting_price_mad??versionIndex.minimumPrice.get(m.id);return <article key={m.id} className="group overflow-hidden rounded-3xl border border-white/10 bg-zinc-900/70 transition hover:border-white/25"><div className="flex items-center justify-between border-b border-white/10 bg-white/[.025] px-6 py-4"><span className="text-xs font-bold uppercase tracking-widest text-zinc-300">{brandName(m.brand_id)}</span><span className="text-xs text-zinc-500">{m.segment||'Automobile'}</span></div><div className="p-6"><div className="flex items-center gap-3"><div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/5"><CarFront size={28} className="text-zinc-400"/></div><div><h3 className="text-2xl font-black">{m.name}</h3><p className="text-xs text-zinc-400">{trims.length} version{trims.length>1?'s':''} vérifiée{trims.length>1?'s':''}</p></div></div><div className="mt-6 border-t border-white/10 pt-4"><p className="text-xs text-zinc-400">{price!=null ? 'Prix documenté' : 'Prix au Maroc'}</p><p className="mt-1 text-xl font-bold">{price!=null?money(price):'Tarif à confirmer'}</p>{m.starting_price_source_url&&m.starting_price_mad!=null&&<a href={m.starting_price_source_url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1 text-xs text-orange-300 hover:underline">Tarif officiel · {m.starting_price_verified_at?.slice(0,10)} <ArrowUpRight size={13}/></a>}</div><div className="mt-4 space-y-2">{trims.map(v=><div key={v.id} className="rounded-xl border border-white/10 bg-black/20 p-3"><div className="flex items-start justify-between gap-2"><div><p className="text-sm font-semibold">{v.name}</p><p className="mt-1 text-xs text-zinc-400">{[v.engine,v.gearbox,v.fuel].filter(Boolean).join(' · ')||'Détails à compléter'}</p></div><button aria-label={selected.includes(v.id)?'Retirer du comparatif':'Ajouter au comparatif'} disabled={!selected.includes(v.id)&&selected.length>=3} onClick={()=>setSelected(old=>old.includes(v.id)?old.filter(x=>x!==v.id):[...old,v.id])} className={`rounded-lg border p-2 disabled:opacity-30 ${selected.includes(v.id)?'border-orange-400 bg-orange-500/15 text-orange-300':'border-white/15 text-zinc-300'}`}>{selected.includes(v.id)?<Check size={16}/>:<GitCompareArrows size={16}/>}</button></div><p className="mt-2 text-sm font-bold">{money(v.price_mad)} <span className="text-xs font-normal text-zinc-500">{v.price_type==='turnkey'?'clé en main':v.price_type==='showroom'?'showroom':''}</span></p>{v.source_url&&<a href={v.source_url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1 text-xs text-orange-300 hover:underline">Source · {v.verified_at?.slice(0,10)} <ArrowUpRight size={13}/></a>}</div>)}</div></div></article>})}</div>}
-    </section>
-    {selected.length>0&&<section className="fixed bottom-20 left-1/2 z-30 w-[calc(100%-2rem)] max-w-3xl -translate-x-1/2 rounded-2xl border border-orange-500/30 bg-zinc-900 p-4 shadow-2xl md:bottom-6"><div className="flex items-center justify-between gap-3"><div><p className="text-sm font-bold">Comparateur · {selected.length}/3 versions</p><p className="text-xs text-zinc-400">{compare.map(v=>v.name).join(' · ')}</p></div><button onClick={()=>setSelected([])} className="text-xs text-zinc-400 underline">Effacer</button></div><div className="mt-3 grid gap-2 sm:grid-cols-3">{compare.map(v=><div key={v.id} className="rounded-xl bg-white/5 p-3 text-xs"><p className="font-bold">{brandName(modelById(v.model_id)?.brand_id||'')} {modelById(v.model_id)?.name}</p><p className="mt-1 text-zinc-400">{v.name}</p><p className="mt-2 font-bold">{money(v.price_mad)}</p><p className="mt-1 text-zinc-400">{v.power_hp?v.power_hp+' ch · ':''}{v.fuel||'Motorisation à compléter'}</p></div>)}</div></section>}
-    <footer className="mt-12 border-t border-white/10 pt-6 text-xs leading-6 text-zinc-500">Les versions publiées nécessitent une source vérifiable. Les prix et disponibilités peuvent changer sans préavis ; confirmer le devis auprès du distributeur. VROOQ ne reproduit pas les bases propriétaires de tiers.</footer>
+
+      {!loaded ? (error ? <p role="alert" className="mt-4 text-sm text-amber-200">Le catalogue est temporairement indisponible. <button type="button" className="min-h-11 underline" onClick={()=>{setError(false);setRetry(n=>n+1)}}>Réessayer</button></p> : <p role="status" className="mt-4 text-sm text-zinc-400">Chargement du catalogue…</p>) : <>
+        <p aria-live="polite" className="my-4 text-sm text-zinc-300">{visible.length} modèle{visible.length===1?'':'s'} correspondant{visible.length===1?'':'s'}{visible.length>limit?(' · '+limit+' affichés'):''}</p>
+        {visible.length===0?<p className="rounded-xl border border-white/10 p-5 text-sm text-zinc-300">Aucun modèle publié pour ces filtres.</p>:
+          <ul className="divide-y divide-white/10 rounded-2xl border border-white/10 bg-zinc-900/60">
+            {visible.slice(0,limit).map(m=>{
+              const versions=index.byModel.get(m.id)??[];
+              const card=cards.find(row=>row.brand===brandNames.get(m.brand_id)&&row.dbName===m.name);
+              const modelSource=directorySource(m.starting_price_source_url,m.starting_price_verified_at);
+              const price=m.starting_price_mad??index.minimumPrice.get(m.id);
+              const priceEdition=m.starting_price_mad==null ? versions.find(v=>v.price_mad===price):undefined;
+              const source=m.starting_price_mad!==null?modelSource:directorySource(priceEdition?.source_url??null,priceEdition?.verified_at??null);
+              return <li key={m.id} className="px-4 py-4 sm:px-6">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                  <div><h3 className="font-black">{card?<Link className="underline underline-offset-4" href={cardPath(card)}>{card.label}</Link>:<>{brandNames.get(m.brand_id)} {m.name}</>}</h3><p className="text-xs text-zinc-400">{[m.segment,versions.length?versions.length+' finition(s) documentée(s)':'Finitions à compléter'].filter(Boolean).join(' · ')}</p></div>
+                  <div className="text-sm text-zinc-200"><strong>{money(price)}</strong>{source&&<a className="ms-2 underline underline-offset-2" href={source}>Source du tarif</a>}</div>
+                </div>
+                {versions.length>0&&<details className="mt-3">
+                  <summary className="min-h-11 cursor-pointer py-2 text-sm font-bold text-orange-300">Afficher les finitions de {m.name}</summary>
+                  <ul className="space-y-2">
+                    {versions.map(v=><li key={v.id} className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-white/10 bg-black/25 p-3">
+                      <div><p className="font-semibold">{v.name}</p><p className="text-xs text-zinc-400">{[v.model_year,v.engine,v.gearbox,v.fuel].filter(Boolean).join(' · ')||'Caractéristiques à compléter'}</p><p className="mt-1 text-sm">{money(v.price_mad)}{v.price_mad!==null?' · '+editionPriceLabel(v.price_type):''}</p></div>
+                      <button type="button" aria-pressed={selected.includes(v.id)} aria-label={(selected.includes(v.id)?'Retirer du comparatif : ':'Ajouter au comparatif : ')+editionTitle(v)} disabled={v.price_mad===null||!selected.includes(v.id)&&selected.length>=3} onClick={()=>setSelected(old=>nextEditionSelection(old,v.id))} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-white/20 px-3 text-xs font-bold text-orange-200 disabled:opacity-40">
+                        {selected.includes(v.id)?<Check aria-hidden="true" size={16}/>:<GitCompareArrows aria-hidden="true" size={16}/>}Comparer
+                      </button>
+                    </li>)}
+                  </ul>
+                </details>}
+              </li>;
+            })}
+          </ul>}
+        {visible.length>limit&&<button type="button" onClick={()=>setLimit(limit+directoryBatchSize)} className={field+' mt-4 font-bold'}>Voir {Math.min(directoryBatchSize,visible.length-limit)} modèles de plus</button>}
+      </>}
+    </div>}
+    {compare.length>0&&<details className="fixed bottom-4 left-1/2 z-30 max-h-[78vh] w-[calc(100%-2rem)] max-w-3xl -translate-x-1/2 overflow-auto rounded-2xl border border-orange-500/35 bg-zinc-950 p-3 shadow-2xl">
+      <summary className="min-h-11 cursor-pointer px-3 py-2 text-sm font-black text-orange-200">Comparer {compare.length}/3 finitions</summary>
+      <p className="px-3 text-xs text-zinc-300">Un prix showroom et un prix clé en main ne couvrent pas forcément les mêmes frais.</p>
+      <div className="overflow-x-auto">
+        <table className="mt-2 w-full border-collapse text-left text-xs">
+          <thead><tr className="border-b border-white/15"><th scope="col" className="p-3">Finition</th><th scope="col" className="p-3">Prix et périmètre</th><th scope="col" className="p-3">Motorisation</th></tr></thead>
+          <tbody>{compare.map(v=>{
+            const source=directorySource(v.source_url,v.verified_at);
+            return <tr key={v.id} className="border-b border-white/10"><th scope="row" className="p-3 font-bold">{editionTitle(v)}</th><td className="p-3">{money(v.price_mad)} · {editionPriceLabel(v.price_type)} {source&&<a className="underline" href={source}>Source <ArrowUpRight aria-hidden="true" size={12} className="inline"/></a>}</td><td className="p-3">{[v.fuel,v.power_hp?v.power_hp+' ch':null,v.gearbox].filter(Boolean).join(' · ')||'Non renseignée'}</td></tr>;
+          })}</tbody>
+        </table>
+      </div>
+      <button type="button" onClick={()=>setSelected([])} className="min-h-11 px-3 text-xs text-zinc-300 underline">Vider le comparatif</button>
+    </details>}
   </section>;
 }
