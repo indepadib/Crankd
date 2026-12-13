@@ -10,6 +10,19 @@ export const PART_CATEGORIES = [
   { value: 'autre', label: 'Autre' },
 ] as const;
 
+export function normalizePartCategory(value: string | null) {
+  return PART_CATEGORIES.find(category => category.value === value)?.value ?? '';
+}
+
+export function partRequestPath(value: string | null, vehicleId = '') {
+  const search = new URLSearchParams();
+  const category = normalizePartCategory(value);
+  if (category) search.set('category', category);
+  if (vehicleId) search.set('vehicle', vehicleId);
+  const query = search.toString();
+  return '/marketplace/parts/request' + (query ? '?' + query : '');
+}
+
 export const PART_CONDITIONS = [
   { value: 'neuf', label: 'Neuf / jamais monté' },
   { value: 'excellent', label: 'Excellent état' },
