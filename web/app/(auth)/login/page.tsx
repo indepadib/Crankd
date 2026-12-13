@@ -1,11 +1,12 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthProvider';
+import { loginDestination, pendingQuoteLogin, pendingQuoteLoginKey } from '@/lib/part-request-login';
 import { Eye, EyeOff, Mail, Lock, ArrowRight, ShieldAlert } from 'lucide-react';
 
 export default function LoginPage() {
@@ -17,16 +18,29 @@ export default function LoginPage() {
     const [loading, setLoading] = useState(false);
     const [googleLoading, setGoogleLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const redirected = useRef(false);
     const envMissing = !process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
+    const finishLogin = useCallback(() => {
+        if (redirected.current) return;
+        redirected.current = true;
+        let pending: string | null = null;
+        try {
+            pending = sessionStorage.getItem(pendingQuoteLoginKey);
+            sessionStorage.removeItem(pendingQuoteLoginKey);
+        } catch { /* An unavailable tab store does not block login. */ }
+        router.replace(loginDestination(window.location.search, pending));
+    }, [router]);
+
     useEffect(() => {
-        if (!authLoading && user) router.replace('/feed');
-    }, [authLoading, user, router]);
+        if (!authLoading && user) finishLogin();
+    }, [authLoading, user, finishLogin]);
 
     useEffect(() => {
         const query = new URLSearchParams(window.location.search);
         const hash = new URLSearchParams(window.location.hash.slice(1));
         if (!query.has('error') && !hash.has('error') && !query.has('error_code') && !hash.has('error_code')) return;
+        try { sessionStorage.removeItem(pendingQuoteLoginKey); } catch { /* See login fallback. */ }
         const timer = window.setTimeout(() => setError('La connexion externe n’a pas abouti. Réessaie ou utilise ton e-mail.'), 0);
         return () => window.clearTimeout(timer);
     }, []);
@@ -35,6 +49,11 @@ export default function LoginPage() {
         if (googleLoading || loading || envMissing) return;
         setGoogleLoading(true);
         setError(null);
+        try {
+            const pending = pendingQuoteLogin(window.location.search);
+            if (pending) sessionStorage.setItem(pendingQuoteLoginKey, pending);
+            else sessionStorage.removeItem(pendingQuoteLoginKey);
+        } catch { /* The existing Google flow still works without tab storage. */ }
         try {
             const { data, error: oauthError } = await supabase.auth.signInWithOAuth({
                 provider: 'google',
@@ -45,6 +64,7 @@ export default function LoginPage() {
             });
             if (oauthError || !data.url) throw oauthError || new Error('Redirection indisponible');
         } catch {
+            try { sessionStorage.removeItem(pendingQuoteLoginKey); } catch { /* See login fallback. */ }
             setError('Impossible de lancer la connexion Google. Réessaie ou utilise ton e-mail.');
             setGoogleLoading(false);
         }
@@ -61,13 +81,14 @@ export default function LoginPage() {
         setLoading(true);
         setError(null);
 
+        try { sessionStorage.removeItem(pendingQuoteLoginKey); } catch { /* See login fallback. */ }
         try {
-            const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
+            const { error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
             if (error) {
                 setError(error.message);
                 setLoading(false);
             } else {
-                router.replace('/feed');
+                finishLogin();
             }
         } catch (err: unknown) {
             setError(err instanceof Error ? err.message : 'An unexpected error occurred.');

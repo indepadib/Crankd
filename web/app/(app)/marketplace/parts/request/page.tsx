@@ -9,6 +9,7 @@ import { supabase } from '@/lib/supabase';
 import { VehicleMakeModelPicker } from '@/components/VehicleMakeModelPicker';
 import { PartTypePicker } from '@/components/PartTypePicker';
 import { normalizePartCategory } from '@/lib/parts';
+import { quoteLoginHref } from '@/lib/part-request-login';
 
 type Car={id:string;make:string;model:string;year:number};
 type Spec={fuel_type:string|null;engine_code:string|null};
@@ -150,7 +151,7 @@ function RequestContent(){
     </header>
     {!authLoading&&!user?<div className="rounded-2xl border border-white/10 p-6 text-sm text-zinc-300">
       <p>Connecte-toi pour déposer une demande et recevoir tes devis dans VROOQ.</p>
-      <Link href="/login" className="mt-4 inline-flex rounded-xl bg-orange-500 px-5 py-3 font-bold text-black">Se connecter</Link>
+      <Link href={quoteLoginHref(category)} className="mt-4 inline-flex rounded-xl bg-orange-500 px-5 py-3 font-bold text-black">Se connecter</Link>
     </div>:<form onSubmit={submit} className="space-y-6">
       <section className="space-y-5 rounded-3xl border border-white/10 bg-[#1b1c1e] p-5 sm:p-7">
         <h2 className="flex items-center gap-2 text-lg font-bold text-white"><Search className="h-5 w-5 text-orange-400"/> 01 · Ta voiture</h2>
