@@ -214,6 +214,7 @@ export default function Home() {
                                     Explorer VROOQ <ArrowRight className="h-4 w-4" />
                                 </Link>
                                 <Link href="/voitures-neuves" className="block text-sm font-bold text-orange-300 hover:underline">Voitures neuves au Maroc : comparer les versions</Link>
+                                <Link href="/pieces-auto" className="block text-sm font-bold text-orange-300 hover:underline">Guide pièces auto : rechercher par modèle et référence</Link>
                             </div>
                         </div>
 
