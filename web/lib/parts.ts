@@ -58,6 +58,11 @@ export interface PartListing extends Partial<WheelSpecs> {
   created_at: string;
 }
 
+// Data minimization for the three guest-readable parts screens. Authorization stays in RLS.
+export const PUBLIC_PART_CATALOG_COLUMNS = 'id,title,description,category,part_condition,part_brand,oem_reference,compatible_make,compatible_model,compatible_fuel,compatible_engine_code,compatible_year_from,compatible_year_to,city,price_mad,images,created_at';
+export const PUBLIC_PART_DETAIL_COLUMNS = 'id,seller_id,title,description,category,part_condition,defects,part_brand,oem_reference,compatible_make,compatible_model,compatible_year_from,compatible_year_to,city,price_mad,quantity,images,offers_delivery,offers_pickup,status,wheel_kind,wheel_package,wheel_diameter_in,wheel_width_in,wheel_bolt_count,wheel_pcd_mm,wheel_offset_mm,wheel_center_bore_mm';
+export const PUBLIC_PART_SHOP_COLUMNS = 'id,title,compatible_make,compatible_model,price_mad';
+
 export interface PartOrder {
   id: string;
   listing_id: string;
